@@ -1141,16 +1141,29 @@ pub fn follow_card_alpha(top: f32, safe_top: f32, h: f32, kb_top: f32) -> i32 {
     crate::followlayout::card_alpha_for_edge(top, safe_top, h, kb_top)
 }
 
-pub fn cand_badge_text(slot: i32) -> Option<String> {
-    crate::candlayout::badge_text(slot).0
-}
-
-pub fn cand_badge_dim(slot: i32) -> bool {
-    crate::candlayout::badge_text(slot).1
-}
-
+/// v6.6.899: `FlexCandidateView.fitTextSize` stage 1 — size multiplier for a
+/// visual width. Single call kept for the cache-miss path.
 pub fn cand_fit_factor(vw: f32) -> f32 {
     crate::candlayout::fit_factor(vw)
+}
+
+/// v6.6.899 (batch 6): per-candidate chip specs for ONE `render()` pass.
+///
+/// Returns a flat UTF-8 buffer so the whole candidate strip costs one JNI
+/// call instead of `2 * n` badge calls:
+///   `[u32 count][for each i: u8 dim, u16 text_len, text bytes]`
+pub fn cand_chip_batch(slots: &[i32], texts: &[String]) -> Vec<u8> {
+    let n = slots.len().min(texts.len());
+    let mut out: Vec<u8> = Vec::with_capacity(4 + n * 8);
+    out.extend_from_slice(&(n as u32).to_le_bytes());
+    for i in 0..n {
+        let (label, dim) = crate::candlayout::badge_text(slots[i]);
+        let bytes = label.as_deref().unwrap_or("");
+        out.push(if dim { 1 } else { 0 });
+        out.extend_from_slice(&(bytes.len() as u16).to_le_bytes());
+        out.extend_from_slice(bytes.as_bytes());
+    }
+    out
 }
 
 /// `FlexCandidateView.onMeasure` flow-wrap plan: `[x0, y0, x1, y1, ...,

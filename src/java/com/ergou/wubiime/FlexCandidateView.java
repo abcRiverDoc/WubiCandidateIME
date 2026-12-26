@@ -322,6 +322,13 @@ public class FlexCandidateView extends ViewGroup {
         // shrinking candidate list detaches the surplus chips.
         for (int i = getChildCount() - 1; i >= want; i--) removeViewAt(i);
 
+        // v6.6.899 (batch 6): ONE batched JNI call for the whole visible
+        // candidate strip (badge text + dim flag per slot) instead of two
+        // JNI calls per chip. Slots are always 0..count-1 by definition.
+        String[] chipLabels = new String[count];
+        boolean[] chipDims = new boolean[count];
+        NativeCore.candChipBatch(texts, groupStart, count, chipLabels, chipDims);
+
         int ci = 0;
         for (int i = groupStart; i < end; i++, ci++) {
             int real = (indexMap != null && i >= 0 && i < indexMap.length)
@@ -332,8 +339,8 @@ public class FlexCandidateView extends ViewGroup {
             // (no badge), 2/3/4 = ，/。/ /, then 5..9, 0 (10th) and a dimmed
             // positional number beyond that.
             // v6.6.899: badge table lives in rust_core/src/candlayout.rs.
-            String badgeText = NativeCore.candBadgeText(slot);
-            boolean badgeDim = NativeCore.candBadgeDim(slot);
+            String badgeText = chipLabels[ci];
+            boolean badgeDim = chipDims[ci];
             int cellColor = st.color;
             if (st.gradient) {
                 // 10 chips span the whole ramp (same step as a keyboard

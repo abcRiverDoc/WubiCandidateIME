@@ -1390,18 +1390,35 @@ public final class NativeCore {
         } catch (Throwable ignored) { return 0xFF; }
     }
 
-    public static String candBadgeText(int slot) {
+    /** v6.6.899 (batch 6): fill badge label + dim flag for a whole
+     *  candidate strip in ONE JNI call (replaces 2*n per-candidate calls). */
+    public static void candChipBatch(java.util.List<String> texts, int groupStart,
+                                     int count, String[] labels, boolean[] dims) {
+        if (labels == null || dims == null || count <= 0) return;
         try {
-            if (!ensureLoaded()) return null;
-            return nativeCandBadgeText(slot);
-        } catch (Throwable ignored) { return null; }
-    }
-
-    public static boolean candBadgeDim(int slot) {
-        try {
-            if (!ensureLoaded()) return false;
-            return nativeCandBadgeDim(slot);
-        } catch (Throwable ignored) { return false; }
+            if (!ensureLoaded() || texts == null) return;
+            String[] in = new String[count];
+            for (int i = 0; i < count; i++) {
+                int idx = groupStart + i;
+                in[i] = (idx >= 0 && idx < texts.size()) ? texts.get(idx) : "";
+            }
+            byte[] batch = nativeCandChipBatch(in);
+            if (batch == null || batch.length < 4) return;
+            int n = (batch[0] & 0xFF) | ((batch[1] & 0xFF) << 8)
+                    | ((batch[2] & 0xFF) << 16) | ((batch[3] & 0xFF) << 24);
+            int pos = 4;
+            int limit = batch.length - 4;
+            for (int i = 0; i < n && i < count; i++) {
+                if (pos + 3 > limit) break;
+                dims[i] = batch[pos] != 0;
+                int len = (batch[pos + 1] & 0xFF) | ((batch[pos + 2] & 0xFF) << 8);
+                int start = pos + 3;
+                if (len > 0 && start + len <= limit) {
+                    labels[i] = utf8(batch, start, len);
+                }
+                pos = start + len;
+            }
+        } catch (Throwable ignored) { }
     }
 
     public static float candFitFactor(float vw) {
@@ -1409,6 +1426,14 @@ public final class NativeCore {
             if (!ensureLoaded()) return 1.0f;
             return nativeCandFitFactor(vw);
         } catch (Throwable ignored) { return 1.0f; }
+    }
+
+    private static String utf8(byte[] b, int off, int len) {
+        try {
+            return new String(b, off, len, "UTF-8");
+        } catch (java.io.UnsupportedEncodingException e) {
+            return null;
+        }
     }
 
     public static int[] candFlowGrid(int[] cells, int paddingLeft, int paddingTop,
@@ -1662,8 +1687,7 @@ public final class NativeCore {
             int dp700);
     private static native int nativeFollowCardAlpha(float top, float safeTop, float h,
             float kbTop);
-    private static native String nativeCandBadgeText(int slot);
-    private static native boolean nativeCandBadgeDim(int slot);
+    private static native byte[] nativeCandChipBatch(String[] texts);
     private static native float nativeCandFitFactor(float vw);
     private static native int[] nativeCandFlowGrid(int[] cells, int paddingLeft,
             int paddingTop, int paddingRight, int paddingBottom, int width, int maxColumns,
