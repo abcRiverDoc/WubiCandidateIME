@@ -71,7 +71,7 @@
 
 ## 安装输入法
 
-1. 下载 APK 安装包，在 Android 8.0（API 28）及以上设备安装。
+1. 下载 [Releases 中的公开版 APK](https://github.com/abcRiverDoc/WubiCandidateIME/releases/latest)，在 Android 8.0（API 28）及以上设备安装。
 2. 打开系统「设置 → 系统 → 语言和输入法」，启用「五笔候选工具输入法」。
 3. 在任意输入框切换至该输入法即可使用。
 4. 从应用抽屉打开「五笔候选工具 · 设置」可调整皮肤、候选分组、AI、语音与词库。
