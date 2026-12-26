@@ -109,7 +109,15 @@
 
 - **Rust 核心 + JNI 单门面**：查询、缓存、整句、AI 策略、金额、计算、拼音、拆字、符号、皮肤度量等纯逻辑集中在 `rust_core`（40+ 模块），JNI 只做类型转换；只读 mmap 加载索引与前缀表，SQLite 开启 mmap 与页缓存调优。
 - **UI 热路径优化**：`SkinSnapshot` 不可变预解析快照（按键热路径零 SharedPreferences）、`Choreographer` 单槽帧合并 + flush-before-read 契约、`inputRevision` 代际校验、`FollowCardMetrics` 布局签名缓存、`DrawQuality` 自适应绘制质量、`NativeJobQueue` 串行冷启动预热。
-- **验收门禁**：构建期 117 道门禁、810 行 strict replay、外部审计 0 FINDINGS、192 项 Rust 单测；按键回放 p50 / p90 / p99、compose p99、commit p50 与 RSS 均有分位数预算。
+- **验收门禁**：构建期 119 道门禁、810 行 strict replay、外部审计 0 FINDINGS、221 项 Rust 单测；按键回放 p50 / p90 / p99、compose p99、commit p50 与 RSS 均有分位数预算。
+- **代码语言构成（Languages，v6.6.900 / 1056）**：按源码行数统计（含注释与测试）：
+
+| 语言 | 文件数 | 行数 | 占比 |
+| --- | ---: | ---: | ---: |
+| Java（Android 平台层 + JNI 门面） | 49 | 23,722 | 52.7% |
+| Rust（`rust_core` 纯逻辑与算法） | 61 | 21,268 | **47.3%** |
+
+  若扣掉 Rust 的 `#[cfg(test)]` 单测（8,180 行），Rust 生产代码 13,088 行，占生产代码总量 35.6%。自「取消双份实现、只保留 Rust」迁移前（Rust 43.7%）以来，纯算法已全部收进 Rust，候选条 badge 批处理等逐键 JNI 调用也合并为一次调用；剩余 Java 主要是 `WubiInputMethod` 的 View/Canvas/InputConnection 宿主、`SettingsActivity`、`DictEngine` 的 SQLite 交互与 `NativeCore` 桥接，属于 Android 框架边界，无法改写为 Rust。
 
 ---
 
