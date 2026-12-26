@@ -45,20 +45,18 @@ public final class StickyNotes {
 
     /** Returns slot ids in display order, always 0..11 exactly once. */
     public List<Integer> order() {
-        boolean[] seen = new boolean[COUNT];
-        List<Integer> out = new ArrayList<Integer>(COUNT);
         JSONArray raw = parseArray(sp.getString(KEY_ORDER, ""));
-        for (int i = 0; i < raw.length(); i++) {
-            int slot = raw.optInt(i, -1);
-            if (slot >= 0 && slot < COUNT && !seen[slot]) {
-                seen[slot] = true;
-                out.add(Integer.valueOf(slot));
-            }
+        int[] in = new int[raw.length()];
+        for (int i = 0; i < raw.length(); i++) in[i] = raw.optInt(i, -1);
+        // v6.6.899: order normalisation lives in rust_core/src/sticky.rs.
+        int[] out = NativeCore.stickySlotOrder(in);
+        List<Integer> ids = new ArrayList<Integer>(COUNT);
+        if (out != null) {
+            for (int i = 0; i < out.length; i++) ids.add(Integer.valueOf(out[i]));
+        } else {
+            for (int i = 0; i < COUNT; i++) ids.add(Integer.valueOf(i));
         }
-        for (int i = 0; i < COUNT; i++) {
-            if (!seen[i]) out.add(Integer.valueOf(i));
-        }
-        return out;
+        return ids;
     }
 
     public String get(int slot) {
@@ -88,13 +86,12 @@ public final class StickyNotes {
     public int add(String text) {
         String value = sanitize(text);
         List<Integer> ids = order();
-        int target = -1;
-        for (Integer id : ids) {
-            if (valueOf(id).length() == 0) {
-                target = id.intValue();
-                break;
-            }
-        }
+        int[] cur = new int[ids.size()];
+        for (int i = 0; i < cur.length; i++) cur[i] = ids.get(i).intValue();
+        String[] curSlots = new String[COUNT];
+        for (int i = 0; i < COUNT; i++) curSlots[i] = valueOf(Integer.valueOf(i));
+        // v6.6.899: target selection lives in rust_core/src/sticky.rs.
+        int target = NativeCore.stickyAddTarget(cur, curSlots);
         if (target < 0) target = ids.get(ids.size() - 1).intValue();
         save(target, value);
         touch(target);
@@ -105,11 +102,16 @@ public final class StickyNotes {
     public void touch(int slot) {
         checkSlot(slot);
         List<Integer> ids = order();
-        ids.remove(Integer.valueOf(slot));
-        if (pinNewNotes()) ids.add(0, Integer.valueOf(slot));
-        else ids.add(Integer.valueOf(slot));
+        int[] cur = new int[ids.size()];
+        for (int i = 0; i < cur.length; i++) cur[i] = ids.get(i).intValue();
+        // v6.6.899: reorder lives in rust_core/src/sticky.rs.
+        int[] next = NativeCore.stickyTouchOrder(cur, slot, pinNewNotes());
         JSONArray a = new JSONArray();
-        for (Integer id : ids) a.put(id.intValue());
+        if (next != null) {
+            for (int i = 0; i < next.length; i++) a.put(next[i]);
+        } else {
+            for (Integer id : ids) a.put(id.intValue());
+        }
         sp.edit().putString(KEY_ORDER, a.toString()).apply();
     }
 

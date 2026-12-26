@@ -1282,6 +1282,37 @@ public final class NativeCore {
         } catch (Throwable ignored) { return null; }
     }
 
+    // ---- v6.6.899: StickyNotes slot order / add target / touch ----
+    public static int[] stickySlotOrder(int[] raw) {
+        try {
+            if (!ensureLoaded()) return null;
+            return nativeStickySlotOrder(raw == null ? new int[0] : raw);
+        } catch (Throwable ignored) { return null; }
+    }
+
+    public static int stickyAddTarget(int[] order, String[] slots) {
+        try {
+            if (!ensureLoaded() || order == null || slots == null) return -1;
+            return nativeStickyAddTarget(order, slots);
+        } catch (Throwable ignored) { return -1; }
+    }
+
+    public static int[] stickyTouchOrder(int[] order, int slot, boolean pinNew) {
+        try {
+            if (!ensureLoaded() || order == null) return null;
+            return nativeStickyTouchOrder(order, slot, pinNew);
+        } catch (Throwable ignored) { return null; }
+    }
+
+    // ---- v6.6.899: KeySkin.skeuoBaseColor cold-metal tint ----
+    public static int keySkinSkeuoBase(int level, boolean gradientEnabled,
+                                       float position, boolean function) {
+        try {
+            if (!ensureLoaded()) return 0;
+            return nativeKeySkinSkeuoBase(level, gradientEnabled, position, function);
+        } catch (Throwable ignored) { return 0; }
+    }
+
     private static native boolean nativeLooksSensitiveClip(String s);
     private static native String nativeClipDigest(String s);
     private static native long nativeFollowCardSignature(long contentSig, int widthCapPx,
@@ -1297,4 +1328,9 @@ public final class NativeCore {
     private static native int[] nativeFilterCommon(String[] texts, String[] userAdded,
             String[] deleted, String[] forceCommon, String[] forceExt, String[] commonSet,
             boolean commonOnly, boolean showExtended);
+    private static native int[] nativeStickySlotOrder(int[] raw);
+    private static native int nativeStickyAddTarget(int[] order, String[] slots);
+    private static native int[] nativeStickyTouchOrder(int[] order, int slot, boolean pinNew);
+    private static native int nativeKeySkinSkeuoBase(int level, boolean gradientEnabled,
+            float position, boolean function);
 }

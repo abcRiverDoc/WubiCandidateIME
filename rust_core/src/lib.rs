@@ -325,7 +325,7 @@ mod bridge {
     // v4.0.56: the ONLY core import is the stable façade. No query / pipeline
     // / state / cache types are visible here any more — JNI just marshals
     // Java values in/out of `crate::facade`.
-    use jni::objects::{JByteArray, JClass, JObject, JObjectArray, JString};
+    use jni::objects::{JByteArray, JClass, JObject, JObjectArray, JPrimitiveArray, JString};
     use jni::sys::{jboolean, jbyteArray, jfloat, jint, jintArray, jlong, jobjectArray, jsize, jstring, JNI_FALSE, JNI_TRUE};
     use jni::JNIEnv;
 
@@ -970,6 +970,19 @@ mod bridge {
         }
         Some(out)
     }
+    fn arg_int_array<'a>(env: &mut JNIEnv, arr: &JPrimitiveArray<'a, jint>) -> Option<Vec<i32>> {
+        let len = match env.get_array_length(arr) {
+            Ok(n) if n >= 0 => n as usize,
+            _ => { clear(env); return None; }
+        };
+        let mut out: Vec<i32> = vec![0; len];
+        if len > 0 && env.get_int_array_region(arr, 0, &mut out).is_err() {
+            clear(env);
+            return None;
+        }
+        Some(out)
+    }
+
 
     #[no_mangle]
     pub extern "system" fn Java_com_ergou_wubiime_PolicyNative_nativeAiContextTail<'local>(
@@ -1475,6 +1488,57 @@ mod bridge {
     }
 
     // ---- v4.1.9: English prefix dictionary (EnglishEngine) ---------------
+    /// v6.6.899: `StickyNotes.order` — slot ids in display order.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeStickySlotOrder<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        raw: JPrimitiveArray<'local, i32>,
+    ) -> jintArray {
+        let vals = match arg_int_array(&mut env, &raw) {
+            Some(v) => v,
+            None => return std::ptr::null_mut(),
+        };
+        let out = guarded(|| crate::facade::sticky_slot_order(&vals), Vec::new());
+        to_int_array(&mut env, &out)
+    }
+
+    /// v6.6.899: `StickyNotes.add` target slot.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeStickyAddTarget<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        order: JPrimitiveArray<'local, i32>,
+        slots: JObjectArray<'local>,
+    ) -> jint {
+        let vals = match arg_int_array(&mut env, &order) {
+            Some(v) => v,
+            None => return -1,
+        };
+        let texts = arg_string_array(&mut env, &slots).unwrap_or_default();
+        guarded(|| crate::facade::sticky_add_target(&vals, &texts), -1)
+    }
+
+    /// v6.6.899: `StickyNotes.touch` reorder.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeStickyTouchOrder<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        order: JPrimitiveArray<'local, i32>,
+        slot: jint,
+        pin_new: jboolean,
+    ) -> jintArray {
+        let vals = match arg_int_array(&mut env, &order) {
+            Some(v) => v,
+            None => return std::ptr::null_mut(),
+        };
+        let out = guarded(
+            || crate::facade::sticky_touch_order(&vals, slot as i32, pin_new != 0),
+            Vec::new(),
+        );
+        to_int_array(&mut env, &out)
+    }
+
     #[no_mangle]
     pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeEnglishLoad<'local>(
         mut env: JNIEnv<'local>,
@@ -2378,6 +2442,25 @@ mod bridge {
         factor: jfloat,
     ) -> jint {
         guarded(|| crate::facade::keyskin_manipulate(color, factor), None).unwrap_or(0)
+    }
+
+    /// v6.6.899: `KeySkin.skeuoBaseColor` cold-metal tint.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeKeySkinSkeuoBase<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        level: jint,
+        gradient_enabled: jboolean,
+        position: jfloat,
+        function: jboolean,
+    ) -> jint {
+        guarded(
+            || crate::facade::keyskin_skeuo_base_color(
+                level as i32, gradient_enabled != 0, position, function != 0,
+            ),
+            None,
+        )
+        .unwrap_or(0)
     }
 
     #[no_mangle]
