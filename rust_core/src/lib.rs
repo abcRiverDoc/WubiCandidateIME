@@ -1321,6 +1321,43 @@ mod bridge {
     }
 
     #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_PolicyNative_nativeSentenceBankObserve<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        text: JString<'local>,
+    ) {
+        let t = match arg_string(&mut env, &text) { Some(v) => v, None => return };
+        let _ = guarded(|| crate::facade::sentence_bank_observe(&t), ());
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_PolicyNative_nativeSentenceBankSuggest<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        prefix: JString<'local>,
+    ) -> jstring {
+        let p = match arg_string(&mut env, &prefix) { Some(v) => v, None => return std::ptr::null_mut() };
+        let out = guarded(|| crate::facade::sentence_bank_suggest(&p), None);
+        opt_jstring(&mut env, out)
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_PolicyNative_nativeSentenceBankClear<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+    ) {
+        let _ = guarded(|| crate::facade::sentence_bank_clear(), ());
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_PolicyNative_nativeSentenceBankSize<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+    ) -> jint {
+        guarded(|| crate::facade::sentence_bank_size(), 0)
+    }
+
+    #[no_mangle]
     pub extern "system" fn Java_com_ergou_wubiime_PolicyNative_nativeSentenceLoad<'local>(
         mut env: JNIEnv<'local>,
         _class: JClass<'local>,
@@ -1916,6 +1953,129 @@ mod bridge {
         opt_jstring(&mut env, out)
     }
 
+    /// v6.6.899: `SwipeConfig.actionsFor` override resolution.
+    /// `builtin`: 4 defaults; `overrides`: flat [slot, value, ...].
+    /// v6.6.899: `DictEngine` common/extended filter loop. `sets` is a flat
+    /// transport of five string arrays separated by a marker in this order:
+    /// deleted, forceCommon, forceExt, commonSet — passed as 4 arrays.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeFilterCommon<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        texts: JObjectArray<'local>,
+        user_added: JObjectArray<'local>,
+        deleted: JObjectArray<'local>,
+        force_common: JObjectArray<'local>,
+        force_ext: JObjectArray<'local>,
+        common_set: JObjectArray<'local>,
+        common_only: jboolean,
+        show_extended: jboolean,
+    ) -> jintArray {
+        let t = match arg_string_array(&mut env, &texts) { Some(v) => v, None => return std::ptr::null_mut() };
+        let a = match arg_string_array(&mut env, &user_added) { Some(v) => v, None => return std::ptr::null_mut() };
+        let flags: Vec<bool> = a.iter().map(|s| s == "1" || s == "true").collect();
+        let del = arg_string_array(&mut env, &deleted).unwrap_or_default();
+        let fc = arg_string_array(&mut env, &force_common).unwrap_or_default();
+        let fe = arg_string_array(&mut env, &force_ext).unwrap_or_default();
+        let cs = arg_string_array(&mut env, &common_set).unwrap_or_default();
+        let out = guarded(
+            || crate::facade::filter_common_flat(
+                &t, &flags, &del, &fc, &fe, &cs,
+                common_only != 0, show_extended != 0,
+            ),
+            Vec::new(),
+        );
+        match env.new_int_array(out.len() as jsize) {
+            Ok(arr) => {
+                if env.set_int_array_region(&arr, 0, &out).is_err() {
+                    clear(&mut env);
+                    return std::ptr::null_mut();
+                }
+                arr.into_raw()
+            }
+            Err(_) => { clear(&mut env); std::ptr::null_mut() }
+        }
+    }
+
+    /// v6.6.899: `DictEngine.sinkLearnedWords` stable partition.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeSinkLearned<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        texts: JObjectArray<'local>,
+        user_added: JObjectArray<'local>,
+        learned: JObjectArray<'local>,
+    ) -> jintArray {
+        let t = match arg_string_array(&mut env, &texts) {
+            Some(v) => v,
+            None => return std::ptr::null_mut(),
+        };
+        let a = match arg_string_array(&mut env, &user_added) {
+            Some(v) => v,
+            None => return std::ptr::null_mut(),
+        };
+        let flags: Vec<bool> = a.iter().map(|s| s == "1" || s == "true").collect();
+        let l = match arg_string_array(&mut env, &learned) {
+            Some(v) => v,
+            None => Vec::new(),
+        };
+        let order = guarded(|| crate::facade::sink_learned_order(&t, &flags, &l), Vec::new());
+        match env.new_int_array(order.len() as jsize) {
+            Ok(arr) => {
+                if env.set_int_array_region(&arr, 0, &order).is_err() {
+                    clear(&mut env);
+                    return std::ptr::null_mut();
+                }
+                arr.into_raw()
+            }
+            Err(_) => {
+                clear(&mut env);
+                std::ptr::null_mut()
+            }
+        }
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeSwipeResolveActions<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        builtin: JObjectArray<'local>,
+        group: jint,
+        key: JString<'local>,
+        per_key: jboolean,
+        overrides: JObjectArray<'local>,
+    ) -> jobjectArray {
+        let b = match arg_string_array(&mut env, &builtin) {
+            Some(v) => v,
+            None => return std::ptr::null_mut(),
+        };
+        let k = match arg_string(&mut env, &key) {
+            Some(v) => v,
+            None => return std::ptr::null_mut(),
+        };
+        let ov = match arg_string_array(&mut env, &overrides) {
+            Some(v) => v,
+            None => Vec::new(),
+        };
+        let out = guarded(
+            || {
+                crate::facade::swipe_resolve_actions(
+                    &b,
+                    group as i32,
+                    &k,
+                    per_key != 0,
+                    &ov,
+                )
+                .map(|v| v.to_vec())
+            },
+            None,
+        );
+        match out {
+            Some(rows) => to_string_array(&mut env, &rows),
+            None => std::ptr::null_mut(),
+        }
+    }
+
     #[no_mangle]
     pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeSwipeGroupName<'local>(
         mut env: JNIEnv<'local>,
@@ -1980,6 +2140,28 @@ mod bridge {
             None => return -1,
         };
         guarded(|| crate::facade::count_chars(&v), None).unwrap_or(-1)
+    }
+
+    /// v6.6.899: merge two flat symbol tables (`Symbols.merge`).
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeSymbolsMerge<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        dst: JObjectArray<'local>,
+        add: JObjectArray<'local>,
+    ) -> jobjectArray {
+        let a = match arg_string_array(&mut env, &dst) {
+            Some(v) => v,
+            None => return std::ptr::null_mut(),
+        };
+        let b = match arg_string_array(&mut env, &add) {
+            Some(v) => v,
+            None => Vec::new(),
+        };
+        match guarded(|| crate::facade::symbols_merge_flat(&a, &b), None) {
+            Some(rows) => to_string_array(&mut env, &rows),
+            None => std::ptr::null_mut(),
+        }
     }
 
     #[no_mangle]
@@ -2577,6 +2759,21 @@ mod bridge {
         } else {
             JNI_FALSE
         }
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeBoundedStatus<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        msg: JString<'local>,
+        max: jint,
+    ) -> jstring {
+        let m = match arg_string(&mut env, &msg) {
+            Some(v) => v,
+            None => return std::ptr::null_mut(),
+        };
+        let out = guarded(|| crate::facade::bounded_status(&m, max as i32), None);
+        opt_jstring(&mut env, out)
     }
 
     #[no_mangle]

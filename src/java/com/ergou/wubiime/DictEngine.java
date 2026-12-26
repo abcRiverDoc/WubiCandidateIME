@@ -856,31 +856,51 @@ public class DictEngine {
         // Only single characters are filtered; phrases and user-added words
         // always stay. GB2312 (6763 chars) is the common set, GBK-only is the
         // extended set. Long-press flags override the built-in classification.
-        // `seen` replaces the old O(n^2) containsText() linear scans.
+        // v6.6.899: the common/extended filter loop lives in
+        // rust_core/src/pipeline.rs (`filter_common`); Java only applies the
+        // returned index lists to its Cand objects.
         Set<String> seen = new HashSet<String>(base.size() + 16);
-        List<Cand> extendedTail = new ArrayList<Cand>(16);
-        for (Cand cand : base) {
-            if (st.deleted.contains(cand.text)) continue;
-            if (p.commonOnly && split != null && !cand.userAdded
-                    && cand.text.codePointCount(0, cand.text.length()) == 1) {
-                boolean forcedCommon = st.forceCommon.contains(cand.text);
-                boolean forcedExt = st.forceExtended.contains(cand.text);
-                boolean keep = forcedCommon
-                        || (!forcedExt && split.isCommon(cand.text));
-                if (!keep) {
-                    if (p.showExtended) {
-                        cand.comment = "〔扩〕";
-                        extendedTail.add(cand);
-                    }
-                    continue;
+        int nBase = base.size();
+        String[] fTexts = new String[nBase];
+        boolean[] fAdded = new boolean[nBase];
+        for (int i = 0; i < nBase; i++) {
+            Cand c = base.get(i);
+            fTexts[i] = c.text;
+            fAdded[i] = c.userAdded;
+        }
+        String[] fDeleted = st.deleted.toArray(new String[st.deleted.size()]);
+        String[] fForceCommon = st.forceCommon.toArray(new String[st.forceCommon.size()]);
+        String[] fForceExt = st.forceExtended.toArray(new String[st.forceExtended.size()]);
+        String[] fCommon = split == null ? new String[0] : split.commonList();
+        int[] filt = NativeCore.filterCommon(fTexts, fAdded, fDeleted, fForceCommon,
+                fForceExt, fCommon, p.commonOnly && split != null, p.showExtended);
+        if (filt != null && filt.length >= 1) {
+            int keptCount = filt[0];
+            for (int i = 0; i < keptCount && i + 1 < filt.length; i++) {
+                int src = filt[i + 1];
+                if (src >= 0 && src < nBase) {
+                    Cand c = base.get(src);
+                    out.add(c);
+                    seen.add(c.text);
                 }
             }
-            out.add(cand);
-            seen.add(cand.text);
-        }
-        for (Cand tail : extendedTail) {
-            out.add(tail);
-            seen.add(tail.text);
+            for (int i = keptCount + 1; i < filt.length; i++) {
+                int src = filt[i];
+                if (src >= 0 && src < nBase) {
+                    Cand c = base.get(src);
+                    c.comment = "〔扩〕";
+                    out.add(c);
+                    seen.add(c.text);
+                }
+            }
+        } else {
+            // Native unavailable: keep the minimal fail-closed behaviour
+            // (no single-char filtering) rather than a Java copy of the loop.
+            for (int i = 0; i < nBase; i++) {
+                Cand c = base.get(i);
+                out.add(c);
+                seen.add(c.text);
+            }
         }
         // Never leave the user with an empty list for a code that has entries.
         if (out.isEmpty() && !base.isEmpty()) {
@@ -968,15 +988,25 @@ public class DictEngine {
     private static void sinkLearnedWords(List<Cand> list, UserState st, String code) {
         String[] learned = st.learned.get(code);
         if (learned == null || learned.length == 0 || list.size() < 2) return;
-        Set<String> learnedSet = new HashSet<String>(java.util.Arrays.asList(learned));
-        List<Cand> tail = new ArrayList<Cand>(learned.length);
-        for (int i = list.size() - 1; i >= 0; i--) {
+        // v6.6.899: the stable partition lives in rust_core/src/pipeline.rs
+        // (`sink_learned`); null / empty order = nothing to move.
+        int n = list.size();
+        String[] texts = new String[n];
+        boolean[] added = new boolean[n];
+        for (int i = 0; i < n; i++) {
             Cand c = list.get(i);
-            if (!c.userAdded && learnedSet.contains(c.text)) {
-                tail.add(0, list.remove(i));
-            }
+            texts[i] = c.text;
+            added[i] = c.userAdded;
         }
-        list.addAll(tail);
+        int[] order = NativeCore.sinkLearned(texts, added, learned);
+        if (order == null || order.length != n) return;
+        List<Cand> copy = new ArrayList<Cand>(n);
+        for (int i = 0; i < n; i++) copy.add(list.get(i));
+        list.clear();
+        for (int i = 0; i < n; i++) {
+            int src = order[i];
+            if (src >= 0 && src < n) list.add(copy.get(src));
+        }
     }
 
     /** Built-in reverse lookup: all codes that produce this word. */

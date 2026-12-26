@@ -95,27 +95,44 @@ public final class Symbols {
                                             LinkedHashMap<String, List<String>> map) {
         String[] flat = NativeCore.symbolsParse(text);
         if (flat == null) return false;
+        // v6.6.899: merging a parsed preset into the ordered table lives in
+        // rust_core/src/symbols.rs (`merge_flat`); Java only keeps the map
+        // view for lookups.
+        String[] cur = flattenMap(map);
+        String[] merged = NativeCore.symbolsMerge(cur, flat);
+        if (merged == null) return false;
+        map.clear();
         int i = 0;
-        while (i + 1 < flat.length) {
-            String key = flat[i];
+        while (i + 1 < merged.length) {
+            String key = merged[i];
             int n;
             try {
-                n = Integer.parseInt(flat[i + 1]);
+                n = Integer.parseInt(merged[i + 1]);
             } catch (Exception e) {
                 return false;
             }
             i += 2;
-            if (key == null || n < 0 || i + n > flat.length) return false;
+            if (key == null || n < 0 || i + n > merged.length) return false;
             List<String> syms = new ArrayList<String>(n);
-            for (int k = 0; k < n; k++) {
-                String sym = flat[i + k];
-                if (sym == null) return false;
-                syms.add(sym);
-            }
+            for (int k = 0; k < n; k++) syms.add(merged[i + k]);
             i += n;
-            merge(map, key, syms);
+            map.put(key, syms);
         }
-        return i == flat.length;
+        return i == merged.length;
+    }
+
+    /** Flat `[key, count, sym...]` view of the ordered map. */
+    private static String[] flattenMap(LinkedHashMap<String, List<String>> map) {
+        int total = 0;
+        for (List<String> v : map.values()) total += v.size();
+        String[] flat = new String[map.size() * 2 + total];
+        int p = 0;
+        for (Map.Entry<String, List<String>> e : map.entrySet()) {
+            flat[p++] = e.getKey();
+            flat[p++] = String.valueOf(e.getValue().size());
+            for (String s : e.getValue()) flat[p++] = s;
+        }
+        return flat;
     }
 
     /** Read one bundled preset as UTF-8; null when the asset cannot be read. */
@@ -133,18 +150,6 @@ public final class Symbols {
         } finally {
             if (in != null) try { in.close(); } catch (Exception ignored) {}
         }
-    }
-
-    /** Append without duplicates so an existing "/fh" keeps its first order. */
-    private static void merge(LinkedHashMap<String, List<String>> map,
-                              String key, List<String> syms) {
-        if (syms.isEmpty()) return;
-        List<String> cur = map.get(key);
-        if (cur == null) {
-            map.put(key, new ArrayList<String>(syms));
-            return;
-        }
-        for (String s : syms) if (!cur.contains(s)) cur.add(s);
     }
 
 }

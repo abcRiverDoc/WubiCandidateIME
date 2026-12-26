@@ -1221,10 +1221,80 @@ public final class NativeCore {
         } catch (Throwable ignored) { return k; }
     }
 
+    // ---- v6.6.899: SwipeConfig.actionsFor override resolution ----
+    public static String[] swipeResolveActions(String[] builtin, int group, String key,
+                                               boolean perKey, String[] overrides) {
+        try {
+            if (!ensureLoaded() || builtin == null || key == null) return null;
+            return nativeSwipeResolveActions(builtin, group, key, perKey,
+                    overrides == null ? new String[0] : overrides);
+        } catch (Throwable ignored) { return null; }
+    }
+
+    // ---- v6.6.899: Symbols.merge (chained preset merge) ----
+    public static String[] symbolsMerge(String[] dst, String[] add) {
+        try {
+            if (!ensureLoaded() || dst == null) return null;
+            return nativeSymbolsMerge(dst, add == null ? new String[0] : add);
+        } catch (Throwable ignored) { return null; }
+    }
+
+    // ---- v6.6.899: ImportGuard.bounded status truncation ----
+    public static String boundedStatus(String msg, int max) {
+        try {
+            if (!ensureLoaded() || msg == null) return msg;
+            return nativeBoundedStatus(msg, max);
+        } catch (Throwable ignored) { return msg; }
+    }
+
+    // ---- v6.6.899: DictEngine.sinkLearnedWords stable partition ----
+    public static int[] sinkLearned(String[] texts, boolean[] userAdded, String[] learned) {
+        try {
+            if (!ensureLoaded() || texts == null || learned == null || learned.length == 0) return null;
+            String[] flags = new String[texts.length];
+            for (int i = 0; i < texts.length; i++) {
+                flags[i] = (userAdded != null && i < userAdded.length && userAdded[i])
+                        ? "1" : "0";
+            }
+            int[] r = nativeSinkLearned(texts, flags, learned);
+            return r != null && r.length > 0 ? r : null;
+        } catch (Throwable ignored) { return null; }
+    }
+
+    // ---- v6.6.899: DictEngine common/extended filter loop ----
+    public static int[] filterCommon(String[] texts, boolean[] userAdded,
+                                     String[] deleted, String[] forceCommon,
+                                     String[] forceExt, String[] commonSet,
+                                     boolean commonOnly, boolean showExtended) {
+        try {
+            if (!ensureLoaded() || texts == null) return null;
+            String[] flags = new String[texts.length];
+            for (int i = 0; i < texts.length; i++) {
+                flags[i] = (userAdded != null && i < userAdded.length && userAdded[i])
+                        ? "1" : "0";
+            }
+            return nativeFilterCommon(texts, flags,
+                    deleted == null ? new String[0] : deleted,
+                    forceCommon == null ? new String[0] : forceCommon,
+                    forceExt == null ? new String[0] : forceExt,
+                    commonSet == null ? new String[0] : commonSet,
+                    commonOnly, showExtended);
+        } catch (Throwable ignored) { return null; }
+    }
+
     private static native boolean nativeLooksSensitiveClip(String s);
     private static native String nativeClipDigest(String s);
     private static native long nativeFollowCardSignature(long contentSig, int widthCapPx,
             int heightCapPx, int styleGen, int chipsMaxH);
     private static native String nativeDisplayLabel(String k, boolean chineseMode,
             int page, boolean sciDeg);
+    private static native String[] nativeSwipeResolveActions(String[] builtin, int group,
+            String key, boolean perKey, String[] overrides);
+    private static native String[] nativeSymbolsMerge(String[] dst, String[] add);
+    private static native String nativeBoundedStatus(String msg, int max);
+    private static native int[] nativeSinkLearned(String[] texts, String[] userAdded,
+            String[] learned);
+    private static native int[] nativeFilterCommon(String[] texts, String[] userAdded,
+            String[] deleted, String[] forceCommon, String[] forceExt, String[] commonSet,
+            boolean commonOnly, boolean showExtended);
 }

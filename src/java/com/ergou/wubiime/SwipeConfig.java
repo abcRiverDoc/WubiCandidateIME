@@ -125,19 +125,20 @@ public final class SwipeConfig {
         boolean perKey = sp.getBoolean(KEY_PER_KEY, true);
         int group = perKey ? groupOf(key, page) : G_UNIFORM;
         String[] builtin = defaults(group, key);
-        String[] a = builtin.clone();
+        // v6.6.899: override resolution lives in rust_core/src/swipe.rs.
         JSONObject t = table(sp);
+        List<String> flat = new ArrayList<String>();
         for (int d = 0; d < 4; d++) {
             String g = t.optString(groupPrefKey(group, d), null);
-            if (g != null) a[d] = g;
+            if (g != null) { flat.add(groupPrefKey(group, d)); flat.add(g); }
             if (perKey) {
                 String k = t.optString(keyPrefKey(key, d), null);
-                if (k != null) a[d] = k;
+                if (k != null) { flat.add(keyPrefKey(key, d)); flat.add(k); }
             }
-            if (RESET.equals(a[d])) a[d] = builtin[d];
-            if (a[d] == null) a[d] = "none";
         }
-        return a;
+        String[] r = NativeCore.swipeResolveActions(builtin, group, key, perKey,
+                flat.toArray(new String[flat.size()]));
+        return r != null && r.length == 4 ? r : builtin.clone();
     }
 
     /** Short label used in the on-key four-direction legend. */

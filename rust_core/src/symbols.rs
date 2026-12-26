@@ -165,6 +165,41 @@ pub fn parse_symbols_flat(text: &str) -> Vec<String> {
     out
 }
 
+/// v6.6.899: `Symbols.merge` — merge a parsed `[key, count, sym...]` flat
+/// list into a flat table (used by the Java asset-merge loop). The input is
+/// one parser output; the result is the same flat encoding Java reads back.
+pub fn merge_flat(dst: &[String], add: &[String]) -> Vec<String> {
+    let mut map: Vec<(String, Vec<String>)> = Vec::new();
+    let mut load = |flat: &[String], map: &mut Vec<(String, Vec<String>)>| -> bool {
+        let mut i = 0usize;
+        while i + 1 < flat.len() {
+            let key = flat[i].clone();
+            let n: usize = match flat[i + 1].parse() {
+                Ok(v) => v,
+                Err(_) => return false,
+            };
+            i += 2;
+            if n > flat.len() - i {
+                return false;
+            }
+            let syms: Vec<String> = flat[i..i + n].to_vec();
+            i += n;
+            merge(map, key, syms);
+        }
+        true
+    };
+    if !load(dst, &mut map) || !load(add, &mut map) {
+        return Vec::new();
+    }
+    let mut out: Vec<String> = Vec::new();
+    for (k, syms) in map {
+        out.push(k);
+        out.push(syms.len().to_string());
+        out.extend(syms);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -260,5 +295,16 @@ mod tests {
         assert!(merged.iter().all(|(_, v)| v.len() <= 300));
         let flat = parse_symbols_flat(sym);
         assert!(flat.len() > 1000);
+    }
+
+    #[test]
+    fn merge_flat_keeps_order_and_dedupes() {
+        let a = vec!["/fh".to_string(), "2".to_string(), "，".to_string(), "。".to_string()];
+        let b = vec!["/fh".to_string(), "2".to_string(), "。".to_string(), "！".to_string(),
+                     "/bd".to_string(), "1".to_string(), "、".to_string()];
+        let out = merge_flat(&a, &b);
+        assert_eq!(out, vec![
+            "/fh", "3", "，", "。", "！", "/bd", "1", "、"
+        ]);
     }
 }

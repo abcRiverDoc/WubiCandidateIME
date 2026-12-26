@@ -291,6 +291,20 @@ pub fn follow_card_signature(
     h
 }
 
+/// `ImportGuard.bounded` — truncate a status string to `max` UTF-16 units
+/// (default 600 when `max <= 0`), appending an ellipsis. Mirrors Java
+/// `String.length()` / `substring(0, cap - 1) + "…"`.
+pub fn bounded_status(msg: &str, max: i32) -> String {
+    let cap = if max <= 0 { 600 } else { max as usize };
+    let units: Vec<u16> = msg.encode_utf16().collect();
+    if units.len() <= cap {
+        return msg.to_string();
+    }
+    let mut out = String::from_utf16_lossy(&units[..cap - 1]);
+    out.push('…');
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -390,5 +404,15 @@ mod tests {
             follow_card_signature(1, 2, 3, 4, 5) as u64,
             0x6315_E878_3BC7_D50E
         );
+    }
+
+    #[test]
+    fn bounded_status_truncates_like_java() {
+        assert_eq!(bounded_status("abc", 0), "abc");
+        assert_eq!(bounded_status("abcdef", 4), "abc…");
+        assert_eq!(bounded_status("", 10), "");
+        let long = "a".repeat(700);
+        assert_eq!(bounded_status(&long, 0).chars().count(), 600);
+        assert!(bounded_status(&long, 0).ends_with('…'));
     }
 }

@@ -103,6 +103,11 @@ public class WubiSplit {
     }
 
     /** A single CJK code point counts as one character (incl. supplementary). */
+    /** Every GB2312 common character (for the Rust filter loop). */
+    public String[] commonList() {
+        return common.toArray(new String[common.size()]);
+    }
+
     public boolean isCommon(String text) {
         if (text == null || text.isEmpty()) return true;
         if (text.codePointCount(0, text.length()) != 1) return true; // phrases

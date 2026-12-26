@@ -268,6 +268,106 @@ pub fn base_rows<'a>(
     Some(out)
 }
 
+/// v6.6.899: `DictEngine.candidates` common/extended filter loop, moved out
+/// of Java. Pure decision over parallel candidate arrays plus the user-state
+/// sets and the `split.db` common set.
+///
+/// Returns `(kept, tail)` index lists: `kept` is the filtered list in input
+/// order, `tail` is the `〔扩〕` extended tail appended when `show_extended`.
+/// The caller applies the indices to its own `Cand` objects. When `kept` is
+/// empty and the input was non-empty, the caller applies its 3-row fallback
+/// (`〔扩〕`) as before.
+pub fn filter_common(
+    texts: &[String],
+    user_added: &[bool],
+    deleted: &[String],
+    force_common: &[String],
+    force_ext: &[String],
+    common_set: &[String],
+    common_only: bool,
+    show_extended: bool,
+) -> (Vec<usize>, Vec<usize>) {
+    let mut deleted_set = crate::fnv::set_with_capacity(deleted.len());
+    for t in deleted {
+        deleted_set.insert(t.as_str());
+    }
+    let mut fc = crate::fnv::set_with_capacity(force_common.len());
+    for t in force_common {
+        fc.insert(t.as_str());
+    }
+    let mut fe = crate::fnv::set_with_capacity(force_ext.len());
+    for t in force_ext {
+        fe.insert(t.as_str());
+    }
+    let mut common = crate::fnv::set_with_capacity(common_set.len());
+    for t in common_set {
+        common.insert(t.as_str());
+    }
+    let mut kept: Vec<usize> = Vec::with_capacity(texts.len());
+    let mut tail: Vec<usize> = Vec::new();
+    for i in 0..texts.len() {
+        let text = texts[i].as_str();
+        if !deleted.is_empty() && deleted_set.contains(text) {
+            continue;
+        }
+        if common_only
+            && !user_added.get(i).copied().unwrap_or(false)
+            && text.chars().count() == 1
+        {
+            let forced_common = fc.contains(text);
+            let forced_ext = fe.contains(text);
+            let keep = forced_common || (!forced_ext && common.contains(text));
+            if !keep {
+                if show_extended {
+                    tail.push(i);
+                }
+                continue;
+            }
+        }
+        kept.push(i);
+    }
+    (kept, tail)
+}
+
+/// v6.6.899: `DictEngine.sinkLearnedWords` — stable-partition auto-learned
+/// words back behind the built-in order (frequency-first mode).
+///
+/// `texts` / `user_added` are parallel arrays of the native candidate list;
+/// `learned` is the per-code learned word list. Returns `Some(indices)` of the
+/// reordered entries only when at least one word moved; `None` = caller keeps
+/// the original order (also what a no-op returns, keeping the hot path free).
+pub fn sink_learned(texts: &[String], user_added: &[bool], learned: &[String])
+    -> Option<Vec<usize>>
+{
+    if learned.is_empty() || texts.len() < 2 {
+        return None;
+    }
+    let mut is_learned = crate::fnv::set_with_capacity(learned.len());
+    for t in learned {
+        is_learned.insert(t.as_str());
+    }
+    let mut order: Vec<usize> = (0..texts.len()).collect();
+    let mut tail: Vec<usize> = Vec::new();
+    for i in (0..texts.len()).rev() {
+        if !user_added.get(i).copied().unwrap_or(false)
+            && is_learned.contains(texts[i].as_str())
+        {
+            order.remove(i);
+            tail.push(i);
+        }
+    }
+    if tail.is_empty() {
+        return None;
+    }
+    tail.reverse();
+    order.extend(tail);
+    // Identity order = nothing actually moved -> keep the Java path untouched.
+    if order.iter().enumerate().all(|(i, &v)| i == v) {
+        return None;
+    }
+    Some(order)
+}
+
 /// Returns `None` when the caller must fall back to the Java/SQLite path.
 pub fn assemble<'a>(
     idx: &'a Index,
@@ -576,5 +676,50 @@ mod tier_tests {
         let mut one = VecDeque::from(vec![mk("雨", "fghy")]);
         move_full4_single_to_end(&mut one);
         assert_eq!(one[0].text, "雨");
+    }
+
+    #[test]
+    fn sink_learned_matches_java_stable_partition() {
+        let texts: Vec<String> = vec![
+            "我们".to_string(), "我的".to_string(), "伟大".to_string(), "我国".to_string(),
+        ];
+        let added = vec![false, false, false, false];
+        // Learned words sink to the tail in their original relative order.
+        let learned: Vec<String> = vec!["伟大".to_string(), "我们".to_string()];
+        let order = sink_learned(&texts, &added, &learned).unwrap();
+        assert_eq!(order, vec![1, 3, 0, 2]);
+        // Nothing learned for this code -> None (no reorder).
+        assert!(sink_learned(&texts, &added, &[]).is_none());
+        // User-added words are never moved.
+        let mut added2 = added.clone();
+        added2[0] = true;
+        let order2 = sink_learned(&texts, &added2, &learned).unwrap();
+        assert_eq!(order2, vec![0, 1, 3, 2]);
+        // Already at the tail -> identity order -> None.
+        let learned3: Vec<String> = vec!["我国".to_string()];
+        assert!(sink_learned(&texts, &added, &learned3).is_none());
+    }
+
+    #[test]
+    fn filter_common_matches_java_rules() {
+        let texts: Vec<String> = vec![
+            "我们".to_string(), "中".to_string(), "𠀀".to_string(), "的".to_string(),
+        ];
+        let added = vec![false, false, false, false];
+        let deleted: Vec<String> = vec!["我们".to_string()];
+        let common_set: Vec<String> = vec!["的".to_string()];
+        let (kept, tail) = filter_common(
+            &texts, &added, &deleted, &[], &[], &common_set, true, true);
+        // 我们 deleted; 中 filtered to extended tail; 𠀀 extended tail; 的 kept.
+        assert_eq!(kept, vec![3]);
+        assert_eq!(tail, vec![1, 2]);
+        let (kept2, tail2) = filter_common(
+            &texts, &added, &deleted, &["中".to_string()], &[], &common_set, true, true);
+        assert_eq!(kept2, vec![1, 3]);
+        assert_eq!(tail2, vec![2]);
+        let (kept3, tail3) = filter_common(
+            &texts, &added, &deleted, &[], &[], &common_set, false, true);
+        assert_eq!(kept3, vec![1, 2, 3]);
+        assert!(tail3.is_empty());
     }
 }

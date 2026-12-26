@@ -61,8 +61,8 @@ final class ImportGuard {
     /** Truncates a completion message to {@code max} chars (never drops it). */
     static String bounded(String msg, int max) {
         if (msg == null) return "";
-        int cap = max <= 0 ? MAX_STATUS_CHARS : max;
-        if (msg.length() <= cap) return msg;
-        return msg.substring(0, cap - 1) + "\u2026";
+        // v6.6.899: truncation lives in rust_core/src/textutil.rs.
+        String r = NativeCore.boundedStatus(msg, max);
+        return r == null ? msg : r;
     }
 }

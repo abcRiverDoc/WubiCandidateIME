@@ -75,6 +75,15 @@ final class PolicyNative {
                                                       String prefix, int maxLen);
 
     static native String nativeSentenceHintStrip(String line, String candidate);
+    // v6.6.899: in-memory sentence bank state (was SentenceHintBank.java).
+    static native void nativeSentenceBankObserve(String text);
+
+    static native String nativeSentenceBankSuggest(String prefix);
+
+    static native void nativeSentenceBankClear();
+
+    static native int nativeSentenceBankSize();
+
 
     static native boolean nativeSentenceLoad(byte[] data);
 

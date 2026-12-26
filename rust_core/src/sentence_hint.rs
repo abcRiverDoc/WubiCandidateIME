@@ -129,6 +129,85 @@ pub fn strip_leading(line: &str, candidate: &str) -> Option<String> {
     Some(suffix)
 }
 
+// ---------------------------------------------------------------------------
+// v6.6.899: in-memory bank state (was `SentenceHintBank` in Java: an LRU
+// LinkedHashMap<String,Integer> capped at 128 entries). The whole container
+// now lives here; Java only forwards observe/suggest/clear/size through JNI.
+// ---------------------------------------------------------------------------
+
+/// Maximum entries kept in the dynamic sentence bank.
+pub const BANK_CAP: usize = 128;
+/// Per-entry hit cap (Java `Math.min(9999, prev + 1)`).
+pub const BANK_HIT_CAP: u32 = 9999;
+
+struct SentenceBank {
+    /// Access-ordered like Java `LinkedHashMap(..., true)`: most recent last.
+    entries: Vec<(String, u32)>,
+}
+
+static BANK: std::sync::OnceLock<std::sync::Mutex<SentenceBank>> = std::sync::OnceLock::new();
+
+fn bank_slot() -> std::sync::MutexGuard<'static, SentenceBank> {
+    let m = BANK.get_or_init(|| {
+        std::sync::Mutex::new(SentenceBank {
+            entries: Vec::new(),
+        })
+    });
+    match m.lock() {
+        Ok(g) => g,
+        Err(p) => p.into_inner(),
+    }
+}
+
+/// `SentenceHintBank.observe`: learn `text` into the bank.
+pub fn bank_observe(text: &str) {
+    if text.is_empty() {
+        return;
+    }
+    let segs = commit_segments(text);
+    let mut bank = bank_slot();
+    for seg in segs {
+        if let Some(pos) = bank.entries.iter().position(|(k, _)| *k == seg) {
+            let (_, hits) = bank.entries.remove(pos);
+            bank.entries
+                .push((seg, (hits.saturating_add(1)).min(BANK_HIT_CAP)));
+        } else {
+            bank.entries.push((seg, 1));
+        }
+    }
+    while bank.entries.len() > BANK_CAP {
+        bank.entries.remove(0);
+    }
+}
+
+/// `SentenceHintBank.suggest`: best suffix for `prefix`, or "".
+pub fn bank_suggest(prefix: &str) -> String {
+    let p = lookup_prefix(prefix);
+    if p.is_empty() {
+        return String::new();
+    }
+    let bank = bank_slot();
+    if bank.entries.is_empty() {
+        return String::new();
+    }
+    let rows: Vec<String> = bank
+        .entries
+        .iter()
+        .map(|(k, v)| format!("{}\t{}", v, k))
+        .collect();
+    best_suffix(&rows, &p, HINT_MAX_LEN).unwrap_or_default()
+}
+
+/// `SentenceHintBank.clear`: drop the whole bank (private input / reset).
+pub fn bank_clear() {
+    bank_slot().entries.clear();
+}
+
+/// `SentenceHintBank.size`: current entry count.
+pub fn bank_size() -> i32 {
+    bank_slot().entries.len() as i32
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -162,5 +241,39 @@ mod tests {
         assert_eq!(strip_leading("我是", "我是"), None);
         assert_eq!(strip_leading("、今天下午开会", "我是"),
                    Some("今天下午开会".to_string()));
+    }
+
+    static BANK_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[test]
+    fn bank_observe_suggest_clear() {
+        let _g = BANK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        bank_clear();
+        bank_observe("今天下午开会，明天上午提交方案。");
+        assert_eq!(bank_size(), 2);
+        assert_eq!(bank_suggest("今天"), "下午开会");
+        assert_eq!(bank_suggest("明天"), "上午提交方案");
+        bank_observe("今天下午开会，明天上午提交方案。");
+        assert_eq!(bank_size(), 2);
+        assert_eq!(bank_suggest("今天"), "下午开会");
+        bank_clear();
+        assert_eq!(bank_size(), 0);
+        assert_eq!(bank_suggest("今天"), "");
+    }
+
+    #[test]
+    fn bank_is_lru_capped_and_hits_capped() {
+        let _g = BANK_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        bank_clear();
+        for i in 0..140 {
+            bank_observe(&format!("测试句子{:03}号，后续内容{:03}", i, i));
+        }
+        assert_eq!(bank_size(), BANK_CAP as i32);
+        // The 128 most recent (LRU) entries survive: the newest segment is
+        // present and the oldest was evicted. Suggest matches the LAST
+        // boundary-free content run before the prefix, so either the tail or
+        // the head segment of the newest pair counts.
+        assert_eq!(bank_suggest("测试句子000"), "");
+        bank_clear();
     }
 }

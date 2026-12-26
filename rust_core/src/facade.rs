@@ -120,6 +120,43 @@ pub fn candidates_ready() -> bool {
 /// Full candidate list as ONE encoded UTF-8 buffer (the wire format is a
 /// stable façade contract). `None` = caller MUST fall back to SQL/base.
 /// A cached hit returns the same `Arc` with no re-encoding.
+
+/// v6.6.899: `DictEngine.candidates` common/extended filter.
+/// Flat transport: returns `[kept0..keptN, "\x01", tail0..]`? Simpler: return
+/// kept and tail as two int arrays through a single flat i32 list with a
+/// leading kept-count: `[keptCount, kept..., tail...]`.
+pub fn filter_common_flat(
+    texts: &[String],
+    user_added: &[bool],
+    deleted: &[String],
+    force_common: &[String],
+    force_ext: &[String],
+    common_set: &[String],
+    common_only: bool,
+    show_extended: bool,
+) -> Vec<i32> {
+    let (kept, tail) = crate::pipeline::filter_common(
+        texts, user_added, deleted, force_common, force_ext, common_set,
+        common_only, show_extended,
+    );
+    let mut out: Vec<i32> = Vec::with_capacity(1 + kept.len() + tail.len());
+    out.push(kept.len() as i32);
+    out.extend(kept.into_iter().map(|i| i as i32));
+    out.extend(tail.into_iter().map(|i| i as i32));
+    out
+}
+
+/// v6.6.899: `DictEngine.sinkLearnedWords` stable partition (indices only).
+/// Returns `[index...]` when a reorder is required, empty = keep order.
+pub fn sink_learned_order(texts: &[String], user_added: &[bool], learned: &[String])
+    -> Vec<i32>
+{
+    match crate::pipeline::sink_learned(texts, user_added, learned) {
+        Some(order) => order.into_iter().map(|i| i as i32).collect(),
+        None => Vec::new(),
+    }
+}
+
 pub fn candidates(code: &str, common_only: bool, show_extended: bool)
         -> Option<Arc<Vec<u8>>> {
     let idx = crate::query::get()?;
@@ -247,6 +284,23 @@ pub fn sentence_hint_strip(line: &str, candidate: &str) -> String {
     crate::sentence_hint::strip_leading(line, candidate).unwrap_or_default()
 }
 
+/// v6.6.899: dynamic sentence bank (was `SentenceHintBank.java`).
+pub fn sentence_bank_observe(text: &str) {
+    crate::sentence_hint::bank_observe(text)
+}
+
+pub fn sentence_bank_suggest(prefix: &str) -> Option<String> {
+    Some(crate::sentence_hint::bank_suggest(prefix))
+}
+
+pub fn sentence_bank_clear() {
+    crate::sentence_hint::bank_clear()
+}
+
+pub fn sentence_bank_size() -> i32 {
+    crate::sentence_hint::bank_size()
+}
+
 pub fn ai_scene_label(input_type: i32) -> String {
     crate::ai_policy::scene_label(input_type).to_string()
 }
@@ -364,6 +418,16 @@ pub fn pinyin_query_flat(input: &str, scheme: &str) -> Vec<String> {
 /// `None` (the JNI fallback) means the call did not produce a usable result.
 pub fn symbols_parse_flat(text: &str) -> Option<Vec<String>> {
     Some(crate::symbols::parse_symbols_flat(text))
+}
+
+/// v6.6.899: merge two flat symbol tables (was `Symbols.merge` in Java).
+pub fn symbols_merge_flat(dst: &[String], add: &[String]) -> Option<Vec<String>> {
+    let out = crate::symbols::merge_flat(dst, add);
+    if out.is_empty() {
+        None
+    } else {
+        Some(out)
+    }
 }
 
 /// StickyNotes.sanitize on the UTF-16 view (ISO controls / surrogates / 4096).
@@ -526,6 +590,24 @@ pub fn swipe_group_name(group: i32) -> Option<String> {
     Some(crate::swipe::group_name(group))
 }
 
+/// v6.6.899: `SwipeConfig.actionsFor` override resolution.
+/// `overrides` is a flat `[slot, value, ...]` table.
+pub fn swipe_resolve_actions(
+    builtin: &[String],
+    group: i32,
+    key: &str,
+    per_key: bool,
+    overrides: &[String],
+) -> Option<Vec<String>> {
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    let mut i = 0usize;
+    while i + 1 < overrides.len() {
+        pairs.push((overrides[i].clone(), overrides[i + 1].clone()));
+        i += 2;
+    }
+    Some(crate::swipe::resolve_actions(builtin, group, key, per_key, &pairs).to_vec())
+}
+
 /// v4.1.15: WubiInputMethod pure text helpers.
 pub fn ascii_punct(s: &str) -> Option<String> {
     crate::textutil::ascii_punct(s).map(|v| v.to_string())
@@ -555,6 +637,11 @@ pub fn symbols_candidates_flat(code: &str) -> Option<Vec<String>> {
 /// v6.6.899: clipboard shape filter (`WubiInputMethod.looksSensitiveClip`).
 pub fn looks_sensitive_clip(s: &str) -> bool {
     crate::textutil::looks_sensitive_clip(s)
+}
+
+/// v6.6.899: `ImportGuard.bounded` status truncation.
+pub fn bounded_status(msg: &str, max: i32) -> Option<String> {
+    Some(crate::textutil::bounded_status(msg, max))
 }
 
 /// v6.6.899: clipboard SHA-1 hex digest (`WubiInputMethod.clipDigest`).

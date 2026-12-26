@@ -109,7 +109,7 @@
 
 - **Rust 核心 + JNI 单门面**：查询、缓存、整句、AI 策略、金额、计算、拼音、拆字、符号、皮肤度量等纯逻辑集中在 `rust_core`（40+ 模块），JNI 只做类型转换；只读 mmap 加载索引与前缀表，SQLite 开启 mmap 与页缓存调优。
 - **UI 热路径优化**：`SkinSnapshot` 不可变预解析快照（按键热路径零 SharedPreferences）、`Choreographer` 单槽帧合并 + flush-before-read 契约、`inputRevision` 代际校验、`FollowCardMetrics` 布局签名缓存、`DrawQuality` 自适应绘制质量、`NativeJobQueue` 串行冷启动预热。
-- **验收门禁**：构建期 117 道门禁、810 行 strict replay、外部审计 0 FINDINGS、182 项 Rust 单测；按键回放 p50 / p90 / p99、compose p99、commit p50 与 RSS 均有分位数预算。
+- **验收门禁**：构建期 117 道门禁、810 行 strict replay、外部审计 0 FINDINGS、189 项 Rust 单测；按键回放 p50 / p90 / p99、compose p99、commit p50 与 RSS 均有分位数预算。
 
 ---
 

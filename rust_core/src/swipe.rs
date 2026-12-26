@@ -170,6 +170,54 @@ pub fn group_name(group: i32) -> String {
     .to_string()
 }
 
+/// v6.6.899: `SwipeConfig.actionsFor` override resolution, moved out of Java.
+///
+/// `overrides` maps a slot name (`swipe_g<group>_<dir>` / `swipe_k<key>_<dir>`)
+/// to the stored action id. `per_key` corresponds to the SharedPreferences
+/// boolean; `builtin` is the four defaults for this key.
+///
+/// Resolution per slot 0..=3 (identical to Java):
+///   * a stored group override replaces the builtin;
+///   * when `per_key`, a stored per-key override then replaces the group one;
+///   * `"@default"` restores the builtin;
+///   * a missing value becomes `"none"`.
+pub fn resolve_actions(
+    builtin: &[String],
+    group: i32,
+    key: &str,
+    per_key: bool,
+    overrides: &[(String, String)],
+) -> [String; 4] {
+    let mut a: [String; 4] = [
+        builtin.get(0).cloned().unwrap_or_else(|| "none".to_string()),
+        builtin.get(1).cloned().unwrap_or_else(|| "none".to_string()),
+        builtin.get(2).cloned().unwrap_or_else(|| "none".to_string()),
+        builtin.get(3).cloned().unwrap_or_else(|| "none".to_string()),
+    ];
+    for d in 0..4 {
+        let gslot = format!("swipe_g{}_{}", group, d);
+        if let Some((_, g)) = overrides.iter().find(|(k, _)| *k == gslot) {
+            a[d] = g.clone();
+        }
+        if per_key {
+            let kslot = format!("swipe_k{}_{}", key, d);
+            if let Some((_, k)) = overrides.iter().find(|(kk, _)| *kk == kslot) {
+                a[d] = k.clone();
+            }
+        }
+        if a[d] == "@default" {
+            a[d] = builtin
+                .get(d)
+                .cloned()
+                .unwrap_or_else(|| "none".to_string());
+        }
+        if a[d].is_empty() {
+            a[d] = "none".to_string();
+        }
+    }
+    a
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -240,5 +288,35 @@ mod tests {
         assert_eq!(group_name(G_SYMBOL), "中文符号页");
         assert_eq!(group_name(G_MORE), "更多符号页");
         assert_eq!(group_name(99), "其它");
+    }
+
+    #[test]
+    fn resolve_actions_matches_java_rules() {
+        let builtin = defaults(G_LETTER_TOP, "q");
+        // No overrides: defaults.
+        assert_eq!(
+            resolve_actions(&builtin, G_LETTER_TOP, "q", true, &[]),
+            ["char:1", "hide", "lr", "lr"]
+        );
+        // Group override + per-key override, per_key on.
+        let ov = vec![
+            ("swipe_g1_0".to_string(), "hide".to_string()),
+            ("swipe_kq_0".to_string(), "home".to_string()),
+            ("swipe_kq_1".to_string(), "@default".to_string()),
+        ];
+        assert_eq!(
+            resolve_actions(&builtin, G_LETTER_TOP, "q", true, &ov),
+            ["home", "hide", "lr", "lr"]
+        );
+        // Per-key ignored when per_key is off; group override still applies.
+        assert_eq!(
+            resolve_actions(&builtin, G_LETTER_TOP, "q", false, &ov),
+            ["hide", "hide", "lr", "lr"]
+        );
+        // Missing builtin entries fall back to "none".
+        assert_eq!(
+            resolve_actions(&[], G_UNIFORM, "x", true, &[]),
+            ["none", "none", "none", "none"]
+        );
     }
 }
