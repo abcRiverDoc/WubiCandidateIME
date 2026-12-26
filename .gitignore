@@ -1,0 +1,9 @@
+/target/
+rust_core/target/
+*.apk
+*.apk.idsig
+keystore/
+*.log
+__pycache__/
+*.pyc
+.DS_Store

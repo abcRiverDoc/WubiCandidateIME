@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v66d (targetSdk 36): Android 16 enforces edge-to-edge with no opt-out,
+         and the settings page paints a light background (#F7F9FC). With the
+         platform default the status-bar clock / battery stayed WHITE, i.e.
+         invisible on that background, and the content slid under the bars.
+         Declaring the light-icon flags keeps the system bars transparent but
+         switches their icons to dark, and the existing
+         outer.setFitsSystemWindows(true) keeps the title clear of the cutout. -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

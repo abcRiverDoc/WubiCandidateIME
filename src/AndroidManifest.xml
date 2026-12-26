@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.ergou.wubiime"
+    android:versionCode="1054"
+    android:versionName="6.6.898">
+
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="37" />
+    <!-- Only needed for an explicit user-typed dictionary path; document
+         imports themselves go through SAF (ACTION_OPEN_DOCUMENT). -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <!-- v4.0.999: reviewed exception for BUNDLED OFFLINE speech only. Audio is
+         captured with AudioRecord and decoded by the packaged sherpa-onnx ONNX
+         model entirely in-process. No INTERNET, no system SpeechRecognizer, no
+         RecognitionService query, no model download and no cloud service. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- NO SYSTEM_ALERT_WINDOW on purpose. The floating candidate card is
+         drawn inside the IME's own window (transparent headroom above the
+         keyboard), so this IME asks for NO special permission at all. -->
+
+    <!-- An IME holds user-created words / blocked candidates; never let
+         adb backup or cloud backup export that private database. -->
+    <application
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:theme="@android:style/Theme.Material.Light">
+
+        <service
+            android:name=".WubiInputMethod"
+            android:label="@string/ime_name"
+            android:permission="android.permission.BIND_INPUT_METHOD"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/ime" />
+        </service>
+
+        <activity
+            android:name=".SettingsActivity"
+            android:label="@string/settings_title"
+            android:theme="@style/AppTheme"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

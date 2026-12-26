@@ -1,0 +1,30 @@
+[package]
+name = "cyime_core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# Only the Android build needs the JNI bindings. Keeping the dependency
+# target-scoped lets the host-side verifier compile with zero dependencies.
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { version = "0.21", default-features = false }
+# v4.0.95: read-only mmap for the 12MB index + 1.7MB prefix table. The host
+# verifier stays ZERO-dependency (target-scoped), and libc is already a
+# transitive dep of jni on Android, so this adds no new crate to the ABI build.
+libc = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+# v4.0.73: the JNI catch_unwind firewall only works under unwinding.
+# panic = "abort" silently turns every catch_unwind into dead code: a core
+# panic aborts in place (SIGABRT) and Rust 1.81+ also aborts any panic that
+# escapes an extern "system" frame, so no Java try/catch can ever see it.
+# Unwinding costs only an .eh_frame table (zero hot-path overhead) and buys
+# "one failed call" instead of killing the whole IME / host app.
+panic = "unwind"
+strip = true
