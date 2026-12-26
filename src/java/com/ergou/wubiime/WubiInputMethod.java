@@ -745,13 +745,16 @@ public class WubiInputMethod extends InputMethodService
     private void onClipChanged() {
         if (privateInputSession) return;   // v4.0.113
         String t = currentClip();
-        if (t == null || t.length() < MIN_CLIP_CHARS) return;
+        if (t == null) return;
+        // v6.6.899: length gate + tail eviction count live in uiutil.rs.
+        int acceptLen = NativeCore.uiClipAccept(t.length(), MIN_CLIP_CHARS, MAX_CLIP_CHARS);
+        if (acceptLen < 0) return;
         if (looksSensitiveClip(t)) {
             noteClipRejected();
             return;
         }
-        if (t.length() > MAX_CLIP_CHARS) {
-            t = t.substring(0, MAX_CLIP_CHARS) + "…";
+        if (acceptLen < t.length()) {
+            t = t.substring(0, acceptLen) + "…";
         }
         String digest = clipDigest(t);
         if (!digest.isEmpty() && digest.equals(clipLastDigest)) {
@@ -760,7 +763,8 @@ public class WubiInputMethod extends InputMethodService
         clipLastDigest = digest;
         clipHistory.remove(t);
         clipHistory.add(0, t);
-        while (clipHistory.size() > 20) {
+        int evict = NativeCore.uiClipEvictCount(clipHistory.size() - 1, 20);
+        while (evict-- > 0) {
             clipHistory.remove(clipHistory.size() - 1);
         }
         persistClipVault();
@@ -2603,31 +2607,20 @@ public class WubiInputMethod extends InputMethodService
     /** Unfolded foldables / tablets get a thumb gap between two key halves. */
     private boolean computeSplit() {
         int mode = sp.getInt(SettingsActivity.KEY_SPLIT_MODE, 0);
-        if (mode == 1) return true;
-        if (mode == 2) return false;
         Configuration c = getResources().getConfiguration();
-        boolean byConfig = c.screenWidthDp >= 600 || c.smallestScreenWidthDp >= 600;
-        // v4.0.105: after a fold, getResources() can still describe the
-        // UNFOLDED display (the exact stale-resource case fillLiveSize() was
-        // added for in v3.8.5). A stale ">=600dp" then keeps the two-half
-        // layout on a narrow cover screen and crushes the bottom row -- the
-        // space / enter keys get pushed off-screen. Trust the LIVE display as
-        // well: only go split when both agree it is wide. If live metrics are
-        // unavailable (early startup), fall back to the Configuration verdict.
         fillLiveSize();
         int liveWdp = liveSize[0] > 0 ? pxToDp(liveSize[0]) : 0;
-        return byConfig && (liveWdp <= 0 || liveWdp >= 600);
+        return NativeCore.uiComputeSplit(mode, c.screenWidthDp, c.smallestScreenWidthDp,
+                liveWdp);
     }
 
     private int splitGapPx() {
         if (!splitMode) return 0;
-        // v4.0.105: same stale-resource guard as computeSplit(). Using the
-        // unfolded widthPixels here made the middle gap huge on a folded
-        // screen, squeezing left/right halves until the bottom row overflowed.
+        // v4.0.105: same stale-resource guard as computeSplit().
         fillLiveSize();
         int w = liveSize[0] > 0 ? liveSize[0]
                 : getResources().getDisplayMetrics().widthPixels;
-        return clamp((int) (w * 0.20f), dp(70), dp(240));
+        return NativeCore.uiSplitGapPx(splitMode, w, dp(70), dp(240));
     }
 
     /**
@@ -2636,21 +2629,16 @@ public class WubiInputMethod extends InputMethodService
      */
     private int autoHeightCapDp() {
         Configuration c = getResources().getConfiguration();
-        return clamp((int) (c.screenHeightDp * 0.40f), MIN_KB_HEIGHT_DP, 320);
+        return NativeCore.uiAutoHeightCapDp(c.screenHeightDp, MIN_KB_HEIGHT_DP);
     }
 
     /** Height default follows the current screen class (folded vs unfolded). */
     private int savedHeightDp() {
-        int cap = autoHeightCapDp();
-        if (sp.contains(SettingsActivity.KEY_KB_HEIGHT_DP)) {
-            return clamp(sp.getInt(SettingsActivity.KEY_KB_HEIGHT_DP,
-                    DEFAULT_KB_HEIGHT_DP), MIN_KB_HEIGHT_DP, cap);
-        }
         Configuration c = getResources().getConfiguration();
-        if (c.smallestScreenWidthDp >= 600) {
-            return clamp((int) (c.screenHeightDp * 0.30f), MIN_KB_HEIGHT_DP, cap);
-        }
-        return clamp(DEFAULT_KB_HEIGHT_DP, MIN_KB_HEIGHT_DP, cap);
+        return NativeCore.uiSavedHeightDp(sp.contains(SettingsActivity.KEY_KB_HEIGHT_DP),
+                sp.getInt(SettingsActivity.KEY_KB_HEIGHT_DP, DEFAULT_KB_HEIGHT_DP),
+                c.screenHeightDp, c.smallestScreenWidthDp, MIN_KB_HEIGHT_DP,
+                DEFAULT_KB_HEIGHT_DP, autoHeightCapDp());
     }
 
     private void setPage(int page) {
@@ -2695,21 +2683,10 @@ public class WubiInputMethod extends InputMethodService
 
     /** v4.0.113: detect fields that opted out of personalised learning. */
     private static boolean isPrivateEditor(EditorInfo info) {
-        if (info == null) return false;
-        if ((info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0) {
-            return true;
-        }
-        int cls = info.inputType & EditorInfo.TYPE_MASK_CLASS;
-        int var = info.inputType & EditorInfo.TYPE_MASK_VARIATION;
-        if (cls == EditorInfo.TYPE_CLASS_TEXT) {
-            return var == EditorInfo.TYPE_TEXT_VARIATION_PASSWORD
-                    || var == EditorInfo.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-                    || var == EditorInfo.TYPE_TEXT_VARIATION_WEB_PASSWORD;
-        }
-        if (cls == EditorInfo.TYPE_CLASS_NUMBER) {
-            return var == EditorInfo.TYPE_NUMBER_VARIATION_PASSWORD;
-        }
-        return false;
+        // v6.6.899: the bit test lives in rust_core/src/uiutil.rs.
+        return NativeCore.uiIsPrivateEditor(info != null,
+                info == null ? 0 : info.imeOptions,
+                info == null ? 0 : info.inputType);
     }
 
     /** v4.0.113: one guard for every user-data write path. */
@@ -7235,8 +7212,8 @@ public class WubiInputMethod extends InputMethodService
                     return true;
                 case MotionEvent.ACTION_MOVE:
                     float dx = e.getX() - downX, dy = e.getY() - downY;
-                    if (!swiped && dx < -dp(40)
-                            && Math.abs(dx) > Math.abs(dy) * 1.5f) {
+                    // v6.6.899: the swipe verdict lives in rust_core/src/uiutil.rs.
+                    if (!swiped && NativeCore.uiDelSwipe(dx, dy, dp(40))) {
                         swiped = true;
                         cancelTimers();
                         v.setPressed(false);
@@ -7315,43 +7292,10 @@ public class WubiInputMethod extends InputMethodService
         if (cacheKey == glyphCacheKey) return glyphCacheSp;
         glyphCacheKey = cacheKey;
         int rows = Math.max(1, KeyLayouts.rows(kbPage).length);
-        float rowDp = hDp * 0.62f / rows;
-        float rowBase = rowDp * 0.72f;
-        float s;
-        if (folded) {
-            if (letterPage) {
-                // v4.0.115: user asked a/b/c to grow ANOTHER 1x on top of the
-                // v4.0.114 2x target. Aim at 4x the row base, then let the
-                // real keycap / row box decide how far we can actually go.
-                s = rowBase * 4.0f * (scale / 100f);
-                float widthCap = letterGlyphWidthCapSp(wDp);
-                if (s > widthCap) s = widthCap;
-                float rowCap = rowDp * 0.96f;
-                if (s > rowCap) s = rowCap;
-                if (s < 19f) s = 19f;
-                if (s > 72f) s = 72f;
-            } else {
-                // Non-letter pages keep the v4.0.113/114 fit budget. Their
-                // full-width punctuation is capped again in labelTextSize().
-                s = rowBase * 2.0f * (scale / 100f);
-                float widthCap = foldedGlyphWidthCapSp(wDp);
-                if (s > widthCap) s = widthCap;
-                float rowCap = rowDp * 0.88f;
-                if (s > rowCap) s = rowCap;
-                if (s < 19f) s = 19f;
-                if (s > 56f) s = 56f;
-            }
-        } else {
-            // v4.0.116: the unfolded screen is back to the original scale for
-            // ALL pages. The v4.0.115 2x letter jump was far too large on the
-            // open fold screen (real-device screenshot), so only the folded
-            // cover keeps the dedicated letter boost.
-            s = rowBase * (scale / 100f);
-            if (s < 19f) s = 19f;
-            if (s > 54f) s = 54f;
-        }
-        glyphCacheSp = s;
-        return s;
+        // v6.6.899: the branches live in rust_core/src/uiutil.rs.
+        glyphCacheSp = NativeCore.uiGlyphTextSize(hDp, rows, scale, folded, letterPage,
+                wDp, maxKeyColumns());
+        return glyphCacheSp;
     }
 
     /** v4.0.110: live display width in dp; 0 when metrics are unavailable. */
@@ -7454,37 +7398,13 @@ public class WubiInputMethod extends InputMethodService
         int len = text.length();
         if (len <= 1) {
             // v4.0.113: letters keep the adaptive folded size; symbol/number
-            // pages get a full-width-glyph cap so CJK punctuation stays
-            // legible instead of overflowing its keycap.
-            float s = glyphTextSize();
-            if (foldedCoverNow() && kbPage != KeyLayouts.PAGE_LETTERS) {
-                float symCap = foldedSymbolCapSp(liveWidthDp());
-                if (s > symCap) s = symCap;
-            }
-            // v4.0.131: static symbol-page glyphs use a stock Button (no
-            // GradientKeyButton ink-box fit). Cap their em size so the ~1.25em
-            // ink box of sans-serif cannot be clipped into half glyphs.
-            if (kbPage == KeyLayouts.PAGE_SYMBOLS) {
-                int rows = Math.max(1, KeyLayouts.rows(kbPage).length);
-                float rowDp = savedHeightDp() * 0.62f / rows;
-                // Full-width CJK punctuation carries ink near the em edges;
-                // reserve the optical padding (6dp left / 4dp bottom) plus a
-                // 1.4em ink budget so the glyph is never clipped in half.
-                float inkCap = (rowDp - 8f) / 1.4f;
-                if (inkCap > 11f && s > inkCap) s = inkCap;
-            }
-            return s;
+            // pages get a full-width-glyph cap (foldedSymbolCapSp) and a
+            // symbol-page ink cap so CJK punctuation is never clipped.
         }
-        // Two-character function labels share a narrow cap: cap the scale so
-        // bigger letter glyphs cannot push "删除 / 设置" out of the key.
-        // v4.0.110: folded cover derives this cap from the REAL key width,
-        // so two Chinese glyphs never touch when letters grow towards 2x.
-        float cap2 = foldedCoverNow()
-                ? foldedTwoCharCapSp(liveWidthDp()) : 18f;
-        if (len == 2)
-            return Math.min(cap2, Math.max(11f, glyphTextSize() - 3.5f)); // 设置 / 删除
-        if (len == 3) return 13f;                                  // 123 / 主键盘
-        return 12f;                                                // 空格 · 加词 / 回车 · 反查
+        // v6.6.899: the tiers + caps live in rust_core/src/uiutil.rs.
+        return NativeCore.uiLabelTextSize(len, glyphTextSize(), foldedCoverNow(),
+                kbPage, liveWidthDp(), maxKeyColumns(), savedHeightDp(),
+                Math.max(1, KeyLayouts.rows(kbPage).length));
     }
 
     /**

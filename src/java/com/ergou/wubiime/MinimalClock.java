@@ -55,23 +55,20 @@ final class MinimalClock {
         view = v;
     }
 
-    /** "HH:mm" in 24-hour mode, "h:mm" in 12-hour mode; no AM/PM suffix. */
+    /** "HH:mm" in 24-hour mode, "h:mm" in 12-hour mode; no AM/PM suffix.
+     *  v6.6.899: formatting lives in rust_core/src/uiutil.rs. */
     static String formatTime(int hour24, int minute, boolean is24Hour) {
-        int h = hour24;
-        if (!is24Hour) {
-            h = hour24 % 12;
-            if (h == 0) h = 12;
-        }
-        if (is24Hour) {
-            return String.format(Locale.US, "%02d:%02d", h, minute);
-        }
-        return h + ":" + String.format(Locale.US, "%02d", minute);
+        String r = NativeCore.uiClockFormatTime(hour24, minute, is24Hour);
+        if (r != null) return r;
+        // Native unavailable: neutral fallback keeps the readout readable.
+        return is24Hour ? String.format(Locale.US, "%02d:%02d", hour24, minute)
+                : (hour24 % 12 == 0 ? 12 : hour24 % 12) + ":"
+                        + String.format(Locale.US, "%02d", minute);
     }
 
     /** Milliseconds until the next wall-clock minute boundary, 1..60000. */
     static long nextMinuteDelay(long nowMs) {
-        long into = Math.floorMod(nowMs, MINUTE_MS);
-        return MINUTE_MS - into;
+        return NativeCore.uiClockMinuteDelay(nowMs);
     }
 
     /**
@@ -79,20 +76,16 @@ final class MinimalClock {
      * tap (which toggles visibility); long presses and slow taps reset it.
      */
     boolean onTap(long upMs, long holdMs) {
-        if (holdMs > TAP_MAX_HOLD_MS) {
-            resetTaps();
+        // v6.6.899: triple-tap state machine lives in rust_core/src/uiutil.rs.
+        long[] r = NativeCore.uiClockTap(taps, lastTapAt, upMs, holdMs,
+                TAP_MAX_HOLD_MS, TRIPLE_TAP_GAP_MS);
+        if (r == null || r.length < 3) {
+            // Native unavailable: neutral "not fired" without losing state.
             return false;
         }
-        if (taps > 0 && upMs - lastTapAt > TRIPLE_TAP_GAP_MS) {
-            taps = 0;
-        }
-        lastTapAt = upMs;
-        taps++;
-        if (taps >= 3) {
-            taps = 0;
-            return true;
-        }
-        return false;
+        taps = (int) r[0];
+        lastTapAt = r[1];
+        return r[2] != 0L;
     }
 
     void resetTaps() {

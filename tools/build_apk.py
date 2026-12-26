@@ -828,6 +828,12 @@ def build(root, out_apk, ai_mode="auto"):
     run([sys.executable, os.path.join(root, "tools",
                                       "check_rust_follow_grid.py")], env=t.env)
 
+    # Pre-build gate #121 (v6.6.899): remaining UI/editor pure decisions
+    # (private editor bit test, split/gap, glyph sizes, panel geometry, clock,
+    # debounce, job admission, clip capacity, rime predicates) in uiutil.rs.
+    run([sys.executable, os.path.join(root, "tools",
+                                      "check_rust_ui_util.py")], env=t.env)
+
     # Keep the Rust index in lockstep with the built-in code table. It is a
     # derived asset: regenerating here prevents a stale index ever shipping.
     idx = os.path.join(asset_dir, "wubi_index.bin")

@@ -181,18 +181,12 @@ public class RimeSchema {
     // ------------------------------------------------------------------
 
     private static boolean isCodeLike(String s) {
-        if (s.isEmpty()) return false;
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')))
-                return false;
-        }
-        return true;
+        // v6.6.899: predicates live in rust_core/src/uiutil.rs.
+        return NativeCore.uiRimeCodeLike(s);
     }
 
     private static boolean hasNonAscii(String s) {
-        for (int i = 0; i < s.length(); i++) if (s.charAt(i) > 127) return true;
-        return false;
+        return NativeCore.uiRimeHasNonAscii(s);
     }
 
     private static String[] splitFields(String line) {
