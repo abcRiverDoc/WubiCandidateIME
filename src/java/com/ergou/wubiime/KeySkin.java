@@ -354,17 +354,10 @@ public final class KeySkin {
      *  按列做明度阶梯，严格排除暖红/橙/玫红。亮度档位只调节冷色阶深浅；
      *  关闭「彩色字母」恢复中性冷钛银。 */
     public static int skeuoBaseColor(Context ctx, float position, boolean function) {
-        int iceSilver = 0xFFCFD9E2;   // 冰银（冷钛银）
+        // v6.6.899: cold-metal colour maths lives in rust_core/src/keyskin.rs.
         int level = brightnessLevel(ctx);
-        int blueSteel = level == 0 ? 0xFFA8B9C8
-                : (level == 2 ? 0xFF7C91A6 : 0xFF8FA3B5);
-        int gunmetal = 0xFF64788C;    // 枪灰蓝（功能键压暗）
-        float p = position < 0f ? 0f : (position > 1f ? 1f : position);
-        int metal = blend(iceSilver, blueSteel, p);
-        if (!gradientEnabled(ctx)) {
-            return function ? 0xFF94A6B7 : 0xFFB8C6D3;
-        }
-        return function ? blend(metal, gunmetal, 0.45f) : metal;
+        int c = NativeCore.keySkinSkeuoBase(level, gradientEnabled(ctx), position, function);
+        return c == 0 ? 0xFFCFD9E2 : c;
     }
 
     /** v6.6.889: skeuomorphic rectangular keycap stack — one layer more than

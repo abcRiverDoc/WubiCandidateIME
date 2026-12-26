@@ -57,6 +57,50 @@ pub fn sanitize(input: &str) -> String {
     String::from_utf16_lossy(&out)
 }
 
+/// v6.6.899: `StickyNotes.order` — display order of the 12 slots.
+/// `raw` is the stored order array of slot ids (from JSON); invalid /
+/// duplicate entries are skipped, then every missing slot is appended in
+/// numeric order. Always returns 0..=11 exactly once.
+pub fn slot_order(raw: &[i32]) -> Vec<i32> {
+    let mut seen = [false; 12];
+    let mut out: Vec<i32> = Vec::with_capacity(12);
+    for &slot in raw {
+        if (0..12).contains(&slot) && !seen[slot as usize] {
+            seen[slot as usize] = true;
+            out.push(slot);
+        }
+    }
+    for i in 0..12 {
+        if !seen[i] {
+            out.push(i as i32);
+        }
+    }
+    out
+}
+
+/// `StickyNotes.add` — pick the slot to write: first empty slot in display
+/// order, else the least prominent (last in order) slot.
+pub fn add_target(order: &[i32], slots: &[String]) -> i32 {
+    for &id in order {
+        if (id as usize) < slots.len() && slots[id as usize].is_empty() {
+            return id;
+        }
+    }
+    *order.last().unwrap_or(&11)
+}
+
+/// `StickyNotes.touch` — move `slot` to the head (pin-new on) or the tail
+/// (pin-new off), starting from the current display order.
+pub fn touch_order(order: &[i32], slot: i32, pin_new: bool) -> Vec<i32> {
+    let mut ids: Vec<i32> = order.iter().copied().filter(|&x| x != slot).collect();
+    if pin_new {
+        ids.insert(0, slot);
+    } else {
+        ids.push(slot);
+    }
+    ids
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -108,5 +152,27 @@ mod tests {
         for (inp, want) in cases {
             assert_eq!(sanitize(inp), want, "input={:?}", inp);
         }
+    }
+
+    #[test]
+    fn slot_order_normalises_and_completes() {
+        assert_eq!(slot_order(&[]), (0..12).collect::<Vec<i32>>());
+        let mut want = vec![3];
+        want.extend((0..12).filter(|&i| i != 3));
+        assert_eq!(slot_order(&[3, 3, 99, -1]), want);
+    }
+
+    #[test]
+    fn add_target_and_touch_order_match_java() {
+        let order: Vec<i32> = (0..12).collect();
+        let mut slots = vec![String::new(); 12];
+        assert_eq!(add_target(&order, &slots), 0);
+        slots[0] = "x".to_string();
+        slots[1] = "y".to_string();
+        assert_eq!(add_target(&order, &slots), 2);
+        let full = vec!["a".to_string(); 12];
+        assert_eq!(add_target(&order, &full), 11);
+        assert_eq!(touch_order(&order, 5, true), vec![5, 0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11]);
+        assert_eq!(touch_order(&order, 5, false)[11], 5);
     }
 }

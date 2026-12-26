@@ -430,6 +430,21 @@ pub fn symbols_merge_flat(dst: &[String], add: &[String]) -> Option<Vec<String>>
     }
 }
 
+/// v6.6.899: `StickyNotes.order` (slot id list normalisation).
+pub fn sticky_slot_order(raw: &[i32]) -> Vec<i32> {
+    crate::sticky::slot_order(raw)
+}
+
+/// v6.6.899: `StickyNotes.add` target slot.
+pub fn sticky_add_target(order: &[i32], slots: &[String]) -> i32 {
+    crate::sticky::add_target(order, slots)
+}
+
+/// v6.6.899: `StickyNotes.touch` reorder.
+pub fn sticky_touch_order(order: &[i32], slot: i32, pin_new: bool) -> Vec<i32> {
+    crate::sticky::touch_order(order, slot, pin_new)
+}
+
 /// StickyNotes.sanitize on the UTF-16 view (ISO controls / surrogates / 4096).
 pub fn sticky_sanitize(input: &str) -> Option<String> {
     Some(crate::sticky::sanitize(input))
@@ -715,6 +730,12 @@ pub fn keyskin_manipulate(color: i32, factor: f32) -> Option<i32> {
 
 pub fn keyskin_blend(color_a: i32, color_b: i32, k: f32) -> Option<i32> {
     Some(crate::keyskin::blend(color_a, color_b, k))
+}
+
+/// v6.6.899: `KeySkin.skeuoBaseColor` cold-metal base colour.
+pub fn keyskin_skeuo_base_color(level: i32, gradient_enabled: bool, position: f32,
+                                function: bool) -> Option<i32> {
+    Some(crate::keyskin::skeuo_base_color(level, gradient_enabled, position, function))
 }
 
 /// v4.1.21: scattered remaining pure helpers.

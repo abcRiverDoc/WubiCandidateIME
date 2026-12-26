@@ -241,6 +241,29 @@ pub fn blend(a: i32, b: i32, k: f32) -> i32 {
     )
 }
 
+/// v6.6.899: `KeySkin.skeuoBaseColor` — cold-metal keycap base colour from
+/// the column position, brightness level and gradient/function flags.
+pub fn skeuo_base_color(level: i32, gradient_enabled: bool, position: f32,
+                        function: bool) -> i32 {
+    let ice_silver: i32 = 0xFFCF_D9E2u32 as i32;
+    let blue_steel: i32 = match level {
+        0 => 0xFFA8_B9C8u32 as i32,
+        2 => 0xFF7C_91A6u32 as i32,
+        _ => 0xFF8F_A3B5u32 as i32,
+    };
+    let gunmetal: i32 = 0xFF64_788Cu32 as i32;
+    let p = if position < 0.0 { 0.0 } else if position > 1.0 { 1.0 } else { position };
+    let metal = blend(ice_silver, blue_steel, p);
+    if !gradient_enabled {
+        return if function { 0xFF94_A6B7u32 as i32 } else { 0xFFB8_C6D3u32 as i32 };
+    }
+    if function {
+        blend(metal, gunmetal, 0.45)
+    } else {
+        metal
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -346,5 +369,17 @@ mod tests {
         assert_eq!(blend(a(0xFF010203), a(0xFFFEFCFB), 0.5), a(0xFF807F7F));
         // opaque output even when inputs carry alpha bits
         assert_eq!((blend(a(0x001F2A3A), a(0x00FFFFFF), 0.5) >> 24) & 0xFF, 0xFF);
+    }
+
+    #[test]
+    fn skeuo_base_color_matches_java_golden() {
+        // p=0 -> ice silver, p=1 -> blue steel; function blends gunmetal 0.45.
+        assert_eq!(skeuo_base_color(1, true, 0.0, false), a(0xFFCFD9E2));
+        assert_eq!(skeuo_base_color(1, true, 1.0, false), a(0xFF8FA3B5));
+        assert_eq!(skeuo_base_color(0, true, 1.0, false), a(0xFFA8B9C8));
+        assert_eq!(skeuo_base_color(2, true, 1.0, false), a(0xFF7C91A6));
+        assert_eq!(skeuo_base_color(1, false, 0.0, false), a(0xFFB8C6D3));
+        assert_eq!(skeuo_base_color(1, false, 0.0, true), a(0xFF94A6B7));
+        assert_eq!(skeuo_base_color(1, true, 0.0, true), blend(a(0xFFCFD9E2), a(0xFF64788C), 0.45));
     }
 }
