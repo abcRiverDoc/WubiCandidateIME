@@ -17,6 +17,10 @@ Fourth migration pass — the last inline arithmetic in the 8.5k-line
 
 Java keeps only the view plumbing (`setTranslationX/Y`, measure calls,
 SharedPreferences) and delegates every decision to `NativeCore`.
+
+v6.6.899 (batch 6): the candidate badge table is fetched for the WHOLE
+visible strip in ONE `nativeCandChipBatch` JNI call instead of two
+`nativeCandBadgeText/Dim` calls per chip.
 """
 import os
 import sys
@@ -31,8 +35,7 @@ JNI = (
     "nativeFarFieldEditor", "nativeFarFieldReachPct", "nativeFarFieldCeiling",
     "nativeFarFieldTarget", "nativeFarFieldAuto", "nativeFollowPhysicalCap",
     "nativeFollowCompactDisplay", "nativeFollowCardAlpha", "nativeAutoHeadroomNeeded",
-    "nativeCandBadgeText", "nativeCandBadgeDim", "nativeCandFitFactor",
-    "nativeCandFlowGrid",
+    "nativeCandChipBatch", "nativeCandFitFactor", "nativeCandFlowGrid",
 )
 
 
@@ -94,8 +97,7 @@ def main():
                  "crate::facade::follow_compact_display(",
                  "crate::facade::follow_card_alpha(",
                  "crate::facade::follow_auto_headroom_needed(",
-                 "crate::facade::cand_badge_text(",
-                 "crate::facade::cand_badge_dim(",
+                 "crate::facade::cand_chip_batch(",
                  "crate::facade::cand_fit_factor(",
                  "crate::facade::cand_flow_grid("):
         G.ok(call in lib, "lib.rs guarded closure: " + call[:46])
@@ -110,8 +112,7 @@ def main():
                 "pub fn follow_compact_display(",
                 "pub fn follow_card_alpha(",
                 "pub fn follow_auto_headroom_needed(",
-                "pub fn cand_badge_text(slot: i32) -> Option<String>",
-                "pub fn cand_badge_dim(slot: i32) -> bool",
+                "pub fn cand_chip_batch(",
                 "pub fn cand_fit_factor(vw: f32) -> f32",
                 "pub fn cand_flow_grid("):
         G.ok(sig in fac, "facade.rs exposes " + sig[:46])
@@ -134,8 +135,7 @@ def main():
             "public static int followPhysicalCap(int screenHpx, int screenHLive, int keyboardHpx,",
             "public static boolean followCompactDisplay(int screenHpx, int keyboardHpx, int dp700)",
             "public static int followCardAlpha(float top, float safeTop, float h, float kbTop)",
-            "public static String candBadgeText(int slot)",
-            "public static boolean candBadgeDim(int slot)",
+            "public static void candChipBatch(java.util.List<String> texts, int groupStart,",
             "public static float candFitFactor(float vw)",
             "public static int[] candFlowGrid(int[] cells, int paddingLeft, int paddingTop,",
             "private static native boolean nativeFarFieldEditor(",
@@ -147,8 +147,7 @@ def main():
             "private static native int nativeFollowPhysicalCap(",
             "private static native boolean nativeFollowCompactDisplay(",
             "private static native int nativeFollowCardAlpha(",
-            "private static native String nativeCandBadgeText(int slot);",
-            "private static native boolean nativeCandBadgeDim(int slot);",
+            "private static native byte[] nativeCandChipBatch(String[] texts);",
             "private static native float nativeCandFitFactor(float vw);",
             "private static native int[] nativeCandFlowGrid("):
         G.ok(marker in nc, "NativeCore.java contains " + marker[:58])
@@ -177,9 +176,9 @@ def main():
         G.ok(gone not in wi, "Java arithmetic removed: " + gone[:52])
 
     fc = G.read(java + "FlexCandidateView.java")
-    G.ok("String badgeText = NativeCore.candBadgeText(slot);" in fc
-         and "boolean badgeDim = NativeCore.candBadgeDim(slot);" in fc,
-         "badge table delegates to Rust")
+    # v6.6.899 (batch 6): one batched JNI call replaced 2*n per-chip calls.
+    G.ok("NativeCore.candChipBatch(texts, groupStart, count, chipLabels, chipDims);" in fc,
+         "badge table delegates to Rust via ONE batched call")
     G.ok("float factor = NativeCore.candFitFactor(vw);" in fc,
          "fit factor delegates to Rust")
     G.ok("NativeCore.candFlowGrid(cells, getPaddingLeft(), getPaddingTop()," in fc,

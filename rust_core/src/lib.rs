@@ -3048,24 +3048,8 @@ mod bridge {
         guarded(|| crate::facade::follow_card_alpha(top, safe_top, h, kb_top), 0xFF)
     }
 
-    #[no_mangle]
-    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeCandBadgeText<'local>(
-        mut env: JNIEnv<'local>,
-        _class: JClass<'local>,
-        slot: jint,
-    ) -> jstring {
-        let out = guarded(|| crate::facade::cand_badge_text(slot as i32), None);
-        opt_jstring(&mut env, out)
-    }
 
-    #[no_mangle]
-    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeCandBadgeDim<'local>(
-        _env: JNIEnv<'local>,
-        _class: JClass<'local>,
-        slot: jint,
-    ) -> jboolean {
-        guarded(|| crate::facade::cand_badge_dim(slot as i32) as jboolean, 0)
-    }
+
 
     #[no_mangle]
     pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeCandFitFactor<'local>(
@@ -3074,6 +3058,34 @@ mod bridge {
         vw: jfloat,
     ) -> jfloat {
         guarded(|| crate::facade::cand_fit_factor(vw), 1.0)
+    }
+
+    /// v6.6.899 (batch 6): badge label + dim flag for a whole candidate
+    /// strip in ONE render pass. Output is
+    /// `[u32 count][u8 dim, u16 len, text bytes]*` (see facade).
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeCandChipBatch<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        texts: JObjectArray<'local>,
+    ) -> jbyteArray {
+        let texts = match arg_string_array(&mut env, &texts) {
+            Some(v) => v,
+            None => return std::ptr::null_mut(),
+        };
+        let n = texts.len();
+        let slots: Vec<i32> = (0..n as i32).collect();
+        let bytes = guarded(|| crate::facade::cand_chip_batch(&slots, &texts), Vec::new());
+        if bytes.is_empty() {
+            return std::ptr::null_mut();
+        }
+        match env.byte_array_from_slice(&bytes) {
+            Ok(a) => a.into_raw(),
+            Err(_) => {
+                clear(&mut env);
+                std::ptr::null_mut()
+            }
+        }
     }
 
     #[no_mangle]
