@@ -89,6 +89,8 @@ pub mod renderutil;
 pub mod keylayout;
 pub mod asrtext;
 pub mod candstyle;
+pub mod candlayout;
+pub mod followlayout;
 pub mod predict;
 
 // ------------------------------------------------------------------
@@ -2122,16 +2124,8 @@ mod bridge {
             None => Vec::new(),
         };
         let out = guarded(
-            || {
-                crate::facade::swipe_resolve_actions(
-                    &b,
-                    group as i32,
-                    &k,
-                    per_key != 0,
-                    &ov,
-                )
-                .map(|v| v.to_vec())
-            },
+            || crate::facade::swipe_resolve_actions(&b, group as i32, &k, per_key != 0, &ov)
+                .map(|v| v.to_vec()),
             None,
         );
         match out {
@@ -2888,6 +2882,231 @@ mod bridge {
         };
         let out = guarded(|| crate::facade::clip_digest(&v), None);
         opt_jstring(&mut env, out)
+    }
+
+    // ---- v6.6.899 (batch 4): floating-card geometry + candidate grid ----
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeFarFieldEditor<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        cursor_valid: jboolean,
+        screen_h_px: jint,
+        keyboard_h_px: jint,
+        editor_bottom: jfloat,
+        cursor_screen_y: jfloat,
+        dp36: jint,
+        dp180: jint,
+    ) -> jboolean {
+        guarded(
+            || crate::facade::follow_far_field_editor(
+                cursor_valid != 0, screen_h_px as i32, keyboard_h_px as i32,
+                editor_bottom, cursor_screen_y, dp36 as i32, dp180 as i32,
+            ) as jboolean,
+            0,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeFarFieldReachPct<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        v: jint,
+    ) -> jint {
+        guarded(|| crate::facade::follow_far_field_reach_pct(v as i32), 45)
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeAutoHeadroomNeeded<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        screen_h_px: jint,
+        keyboard_h_px: jint,
+        cursor_screen_y: jfloat,
+        card_budget_px: jint,
+        gap_px: jint,
+        min_px: jint,
+        max_px: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::follow_auto_headroom_needed(
+                screen_h_px as i32, keyboard_h_px as i32, cursor_screen_y,
+                card_budget_px as i32, gap_px as i32, min_px as i32, max_px as i32,
+            ),
+            min_px as i32,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeFarFieldCeiling<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        physical_cap: jint,
+        screen_h_px: jint,
+        reach_pct: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::follow_far_field_ceiling(
+                physical_cap as i32, screen_h_px as i32, reach_pct as i32,
+            ),
+            0,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeFarFieldTarget<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        screen_h_px: jint,
+        keyboard_h_px: jint,
+        editor_bottom: jfloat,
+        cursor_valid: jboolean,
+        cursor_screen_y: jfloat,
+        dp36: jint,
+        field_gap_px: jint,
+        ceiling: jint,
+        fixed_px: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::follow_far_field_target(
+                screen_h_px as i32, keyboard_h_px as i32, editor_bottom, cursor_valid != 0,
+                cursor_screen_y, dp36 as i32, field_gap_px as i32, ceiling as i32,
+                fixed_px as i32,
+            ),
+            0,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeFarFieldAuto<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        screen_h_px: jint,
+        keyboard_h_px: jint,
+        editor_bottom: jfloat,
+        no_cursor_field_px: jint,
+        field_gap_px: jint,
+        fixed_px: jint,
+        physical_cap: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::follow_far_field_auto(
+                screen_h_px as i32, keyboard_h_px as i32, editor_bottom,
+                no_cursor_field_px as i32, field_gap_px as i32, fixed_px as i32,
+                physical_cap as i32,
+            ),
+            0,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeFollowPhysicalCap<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        screen_h_px: jint,
+        screen_h_live: jint,
+        keyboard_h_px: jint,
+        dp24: jint,
+        compact: jboolean,
+        dp72: jint,
+        fixed_px: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::follow_physical_cap(
+                screen_h_px as i32, screen_h_live as i32, keyboard_h_px as i32, dp24 as i32,
+                compact != 0, dp72 as i32, fixed_px as i32,
+            ),
+            0,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeFollowCompactDisplay<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        screen_h_px: jint,
+        keyboard_h_px: jint,
+        dp700: jint,
+    ) -> jboolean {
+        guarded(
+            || crate::facade::follow_compact_display(
+                screen_h_px as i32, keyboard_h_px as i32, dp700 as i32,
+            ) as jboolean,
+            0,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeFollowCardAlpha<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        top: jfloat,
+        safe_top: jfloat,
+        h: jfloat,
+        kb_top: jfloat,
+    ) -> jint {
+        guarded(|| crate::facade::follow_card_alpha(top, safe_top, h, kb_top), 0xFF)
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeCandBadgeText<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        slot: jint,
+    ) -> jstring {
+        let out = guarded(|| crate::facade::cand_badge_text(slot as i32), None);
+        opt_jstring(&mut env, out)
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeCandBadgeDim<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        slot: jint,
+    ) -> jboolean {
+        guarded(|| crate::facade::cand_badge_dim(slot as i32) as jboolean, 0)
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeCandFitFactor<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        vw: jfloat,
+    ) -> jfloat {
+        guarded(|| crate::facade::cand_fit_factor(vw), 1.0)
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeCandFlowGrid<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        cells: JPrimitiveArray<'local, jint>,
+        padding_left: jint,
+        padding_top: jint,
+        padding_right: jint,
+        padding_bottom: jint,
+        width: jint,
+        max_columns: jint,
+        top_tight: jboolean,
+        min_content_height: jint,
+    ) -> jintArray {
+        let cells = match arg_int_array(&mut env, &cells) {
+            Some(v) => v,
+            None => return std::ptr::null_mut(),
+        };
+        // Six ints per cell (w, h, l, t, r, b); drop a trailing partial cell.
+        let cells = &cells[..cells.len() - cells.len() % 6];
+        let grid = guarded(
+            || crate::facade::cand_flow_grid(
+                cells, padding_left as i32, padding_top as i32, padding_right as i32,
+                padding_bottom as i32, width as i32, max_columns as i32, top_tight != 0,
+                min_content_height as i32,
+            ),
+            Vec::new(),
+        );
+        if grid.is_empty() {
+            return std::ptr::null_mut();
+        }
+        to_int_array(&mut env, &grid)
     }
 
     #[no_mangle]

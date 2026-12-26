@@ -1724,9 +1724,8 @@ public class WubiInputMethod extends InputMethodService
      *  35% keeps the window short, 55% lets the card sit right under the
      *  search box; 45% is the safe default between the two. */
     private int farFieldHeadroomCeiling() {
-        int cap = physicalHeadroomCapPx();
-        int safe = screenHpx > 0 ? screenHpx * farFieldReachPct() / 100 : cap;
-        return Math.min(cap, safe);
+        return NativeCore.farFieldCeiling(physicalHeadroomCapPx(), screenHpx,
+                farFieldReachPct());
     }
 
     /** v4.0.140: self-adjusting strip for a top-of-screen field. The card top
@@ -1738,22 +1737,10 @@ public class WubiInputMethod extends InputMethodService
      *  fixed while typing, so the result is constant across keystrokes and
      *  cannot reintroduce the caret-driven resize flicker. */
     private int farFieldAutoHeadroomPx() {
-        int keyboardTop = screenHpx - keyboardHpx;
-        // Prefer the measured editor rect; fall back to the generic field
-        // height estimate. NEVER the caret Y: a top field is identified by its
-        // fixed geometry, and a caret-derived fallback would reintroduce the
-        // per-key window resize this architecture exists to prevent.
-        float bottom = !Float.isNaN(editorBottomScreenY)
-                ? editorBottomScreenY
-                : (keyboardTop - noCursorFieldPx());
-        int want = (int) (keyboardTop - bottom - fieldGapPx());
-        // Floor: never shorter than the ordinary fixed strip (keeps the card
-        // usable). Ceiling: physical room only -- no reach-percent tier.
-        int floor = fixedHeadroomPx();
-        int cap = physicalHeadroomCapPx();
-        if (want < floor) want = floor;
-        if (want > cap) want = cap;
-        return Math.max(0, want);
+        // v6.6.899: geometry decision lives in rust_core/src/followlayout.rs.
+        return NativeCore.farFieldAuto(screenHpx, keyboardHpx, editorBottomScreenY,
+                noCursorFieldPx(), fieldGapPx(), fixedHeadroomPx(),
+                physicalHeadroomCapPx());
     }
 
     /** v4.0.6: estimated host input-field height when no caret is
@@ -1796,62 +1783,31 @@ public class WubiInputMethod extends InputMethodService
 
     /** v4.0.3: 0 = near keyboard, 1 = balanced, 2 = near the field. */
     private int farFieldReachPct() {
-        int v = uiPrefs().farFieldReach;
-        return v == 0 ? 35 : (v == 2 ? 55 : 45);
+        return NativeCore.farFieldReachPct(uiPrefs().farFieldReach);
     }
 
     /** v4.0.3: strip height that puts the card's TOP just below the field.
      *  Capped by farFieldHeadroomCeiling() so the IME window never becomes
      *  full-height again (the v4.0.1 "keyboard bottom row clipped" bug). */
     private int farFieldTargetHeadroomPx() {
-        int keyboardTop = screenHpx - keyboardHpx;
-        float bottom = !Float.isNaN(editorBottomScreenY)
-                ? editorBottomScreenY
-                : (cursorValid ? cursorScreenY + dp(36) : keyboardTop);
-        int want = (int) (keyboardTop - bottom - fieldGapPx());
-        int cap = farFieldHeadroomCeiling();
-        if (want > cap) want = cap;
-        int floor = Math.min(fixedHeadroomPx(), cap);
-        if (want < floor) want = floor;
-        return Math.max(0, want);
+        return NativeCore.farFieldTarget(screenHpx, keyboardHpx, editorBottomScreenY,
+                cursorValid, cursorScreenY, dp(36), fieldGapPx(),
+                farFieldHeadroomCeiling(), fixedHeadroomPx());
     }
 
     /** Real vertical space left above the keyboard on the current display. */
     private int physicalHeadroomCapPx() {
-        int sh = screenHpx;
-        if (sh <= 0) { fillLiveSize(); sh = liveSize[1]; }
-        if (sh <= 0) return fixedHeadroomPx();
-        int byWindow = keyboardHpx > 0 ? Math.max(0, sh - keyboardHpx)
-                : sh * 3 / 5;
-        // v4.0.2: never let the IME window touch the very top of the
-        // display. A full-height window is exactly what made OEM ROMs
-        // clip the keyboard's bottom row in adjustResize hosts.
-        byWindow = Math.max(0, byWindow - dp(24));
-        // A flat 40%-of-screen cap made "follow cursor" impossible on a big
-        // display: the strip could never reach a caret high up in a document,
-        // so the card just parked above the keyboard. Keep a ratio cap ONLY on
-        // short cover displays, where a tall strip used to overlap the host
-        // input field; on a normal / unfolded screen use all the room above
-        // the keyboard (window top may reach the screen top, entirely
-        // transparent).
-        // v3.8.8: 40% was still too tight on the Find N6 cover screen -- with
-        // the caret high up, the card got clipped and the IME window itself
-        // looked squashed. Raise the compact-screen cap to 55%. byWindow is
-        // STILL the hard physical limit, so the strip can never grow past the
-        // real room above the keyboard no matter which setting is chosen.
-        int byRatio = compactDisplay(sh) ? sh * 55 / 100 : byWindow;
-        int cap = Math.max(0, Math.min(byRatio, byWindow));
-        // A stale / oversized keyboard measurement right after a fold can make
-        // byWindow collapse to ~0. A zero-height strip leaves literally no
-        // place to draw the card, so keep a one-row minimum.
-        int floor = Math.min(dp(72), byRatio);
-        return Math.max(cap, floor);
+        if (screenHpx <= 0) fillLiveSize();
+        // v6.6.899: the arithmetic moved to rust_core/src/followlayout.rs;
+        // liveSize is read here because the native call is a flat int ABI.
+        return NativeCore.followPhysicalCap(screenHpx, liveSize[1], keyboardHpx,
+                dp(24), compactDisplay(screenHpx > 0 ? screenHpx : liveSize[1]),
+                dp(72), fixedHeadroomPx());
     }
 
     /** Short cover display (or one where the keyboard eats most of the height). */
     private boolean compactDisplay(int sh) {
-        if (sh < dp(700)) return true;
-        return keyboardHpx > 0 && keyboardHpx * 100 > sh * 55;
+        return NativeCore.followCompactDisplay(sh, keyboardHpx, dp(700));
     }
 
     private int fixedHeadroomPx() {
@@ -1874,16 +1830,9 @@ public class WubiInputMethod extends InputMethodService
      * the search field. In that case keep the card above the keyboard.
      */
     private boolean farFieldEditor() {
-        // v4.0.6: without a live caret / editor rect there is no field
-        // to classify; a stale rect must not select the far-field branch.
-        if (!cursorValid) return false;
-        if (screenHpx <= 0 || keyboardHpx <= 0) return false;
-        float bottom = !Float.isNaN(editorBottomScreenY)
-                ? editorBottomScreenY
-                : (cursorValid ? cursorScreenY + dp(36) : Float.NaN);
-        if (Float.isNaN(bottom)) return false;
-        int keyboardTop = screenHpx - keyboardHpx;
-        return (keyboardTop - bottom) > dp(180);
+        // v6.6.899: geometry decision lives in rust_core/src/followlayout.rs.
+        return NativeCore.farFieldEditor(cursorValid, screenHpx, keyboardHpx,
+                editorBottomScreenY, cursorScreenY, dp(36), dp(180));
     }
 
     private boolean autoHeadroomEnabled() {
@@ -1983,13 +1932,12 @@ public class WubiInputMethod extends InputMethodService
                     ? dp(followChips.rowHeightDp()) : dp(48);
             int cardBudget = rowHpx * 2 + dp(56);
             int gap = followGapPx();
-            int keyboardTop = screenHpx - keyboardHpx;
-            // Headroom needed to place the card's bottom just above the caret.
-            int needed = (keyboardTop - (int) cursorScreenY) + cardBudget + gap;
+            // Headroom needed to place the card's bottom just above the caret
+            // (v6.6.899: the clamp arithmetic lives in followlayout.rs).
             int max = maxAutoHeadroomPx();
             int min = Math.min(fixedHeadroomPx(), max);
-            if (needed < min) needed = min;
-            if (needed > max) needed = max;
+            int needed = NativeCore.autoHeadroomNeeded(screenHpx, keyboardHpx,
+                    cursorScreenY, cardBudget, gap, min, max);
             if (autoHeadroomPx > 0 && Math.abs(needed - autoHeadroomPx) < dp(16)) {
                 // v66e: still remember it -- the next onStartInputView restores
                 // from here, and a stale value would reintroduce the first-key

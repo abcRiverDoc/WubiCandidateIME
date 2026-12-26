@@ -1313,6 +1313,115 @@ public final class NativeCore {
         } catch (Throwable ignored) { return 0; }
     }
 
+    // ---- v6.6.899 (batch 4): floating-card geometry + candidate grid ----
+    public static boolean farFieldEditor(boolean cursorValid, int screenHpx, int keyboardHpx,
+                                         float editorBottom, float cursorScreenY,
+                                         int dp36, int dp180) {
+        try {
+            if (!ensureLoaded()) return false;
+            return nativeFarFieldEditor(cursorValid, screenHpx, keyboardHpx,
+                    editorBottom, cursorScreenY, dp36, dp180);
+        } catch (Throwable ignored) { return false; }
+    }
+
+    public static int autoHeadroomNeeded(int screenHpx, int keyboardHpx, float cursorScreenY,
+                                         int cardBudgetPx, int gapPx, int minPx, int maxPx) {
+        try {
+            if (!ensureLoaded()) return minPx;
+            return nativeAutoHeadroomNeeded(screenHpx, keyboardHpx, cursorScreenY,
+                    cardBudgetPx, gapPx, minPx, maxPx);
+        } catch (Throwable ignored) { return minPx; }
+    }
+
+    public static int farFieldReachPct(int v) {
+        try {
+            if (!ensureLoaded()) return 45;
+            return nativeFarFieldReachPct(v);
+        } catch (Throwable ignored) { return 45; }
+    }
+
+    public static int farFieldCeiling(int physicalCap, int screenHpx, int reachPct) {
+        try {
+            if (!ensureLoaded()) return physicalCap;
+            return nativeFarFieldCeiling(physicalCap, screenHpx, reachPct);
+        } catch (Throwable ignored) { return physicalCap; }
+    }
+
+    public static int farFieldTarget(int screenHpx, int keyboardHpx, float editorBottom,
+                                     boolean cursorValid, float cursorScreenY, int dp36,
+                                     int fieldGapPx, int ceiling, int fixedPx) {
+        try {
+            if (!ensureLoaded()) return fixedPx;
+            return nativeFarFieldTarget(screenHpx, keyboardHpx, editorBottom, cursorValid,
+                    cursorScreenY, dp36, fieldGapPx, ceiling, fixedPx);
+        } catch (Throwable ignored) { return fixedPx; }
+    }
+
+    public static int farFieldAuto(int screenHpx, int keyboardHpx, float editorBottom,
+                                   int noCursorFieldPx, int fieldGapPx, int fixedPx,
+                                   int physicalCap) {
+        try {
+            if (!ensureLoaded()) return fixedPx;
+            return nativeFarFieldAuto(screenHpx, keyboardHpx, editorBottom,
+                    noCursorFieldPx, fieldGapPx, fixedPx, physicalCap);
+        } catch (Throwable ignored) { return fixedPx; }
+    }
+
+    public static int followPhysicalCap(int screenHpx, int screenHLive, int keyboardHpx,
+                                        int dp24, boolean compact, int dp72, int fixedPx) {
+        try {
+            if (!ensureLoaded()) return fixedPx;
+            return nativeFollowPhysicalCap(screenHpx, screenHLive, keyboardHpx,
+                    dp24, compact, dp72, fixedPx);
+        } catch (Throwable ignored) { return fixedPx; }
+    }
+
+    public static boolean followCompactDisplay(int screenHpx, int keyboardHpx, int dp700) {
+        try {
+            if (!ensureLoaded()) return screenHpx < dp700;
+            return nativeFollowCompactDisplay(screenHpx, keyboardHpx, dp700);
+        } catch (Throwable ignored) { return screenHpx < dp700; }
+    }
+
+    public static int followCardAlpha(float top, float safeTop, float h, float kbTop) {
+        try {
+            if (!ensureLoaded()) return 0xFF;
+            return nativeFollowCardAlpha(top, safeTop, h, kbTop);
+        } catch (Throwable ignored) { return 0xFF; }
+    }
+
+    public static String candBadgeText(int slot) {
+        try {
+            if (!ensureLoaded()) return null;
+            return nativeCandBadgeText(slot);
+        } catch (Throwable ignored) { return null; }
+    }
+
+    public static boolean candBadgeDim(int slot) {
+        try {
+            if (!ensureLoaded()) return false;
+            return nativeCandBadgeDim(slot);
+        } catch (Throwable ignored) { return false; }
+    }
+
+    public static float candFitFactor(float vw) {
+        try {
+            if (!ensureLoaded()) return 1.0f;
+            return nativeCandFitFactor(vw);
+        } catch (Throwable ignored) { return 1.0f; }
+    }
+
+    public static int[] candFlowGrid(int[] cells, int paddingLeft, int paddingTop,
+                                     int paddingRight, int paddingBottom, int width,
+                                     int maxColumns, boolean topTight,
+                                     int minContentHeight) {
+        try {
+            if (!ensureLoaded() || cells == null) return null;
+            return nativeCandFlowGrid(cells, paddingLeft, paddingTop, paddingRight,
+                    paddingBottom, width, maxColumns, topTight, minContentHeight);
+        } catch (Throwable ignored) { return null; }
+    }
+
     private static native boolean nativeLooksSensitiveClip(String s);
     private static native String nativeClipDigest(String s);
     private static native long nativeFollowCardSignature(long contentSig, int widthCapPx,
@@ -1331,6 +1440,31 @@ public final class NativeCore {
     private static native int[] nativeStickySlotOrder(int[] raw);
     private static native int nativeStickyAddTarget(int[] order, String[] slots);
     private static native int[] nativeStickyTouchOrder(int[] order, int slot, boolean pinNew);
+    private static native boolean nativeFarFieldEditor(boolean cursorValid, int screenHpx,
+            int keyboardHpx, float editorBottom, float cursorScreenY, int dp36, int dp180);
+    private static native int nativeAutoHeadroomNeeded(int screenHpx, int keyboardHpx,
+            float cursorScreenY, int cardBudgetPx, int gapPx, int minPx, int maxPx);
+    private static native int nativeFarFieldReachPct(int v);
+    private static native int nativeFarFieldCeiling(int physicalCap, int screenHpx,
+            int reachPct);
+    private static native int nativeFarFieldTarget(int screenHpx, int keyboardHpx,
+            float editorBottom, boolean cursorValid, float cursorScreenY, int dp36,
+            int fieldGapPx, int ceiling, int fixedPx);
+    private static native int nativeFarFieldAuto(int screenHpx, int keyboardHpx,
+            float editorBottom, int noCursorFieldPx, int fieldGapPx, int fixedPx,
+            int physicalCap);
+    private static native int nativeFollowPhysicalCap(int screenHpx, int screenHLive,
+            int keyboardHpx, int dp24, boolean compact, int dp72, int fixedPx);
+    private static native boolean nativeFollowCompactDisplay(int screenHpx, int keyboardHpx,
+            int dp700);
+    private static native int nativeFollowCardAlpha(float top, float safeTop, float h,
+            float kbTop);
+    private static native String nativeCandBadgeText(int slot);
+    private static native boolean nativeCandBadgeDim(int slot);
+    private static native float nativeCandFitFactor(float vw);
+    private static native int[] nativeCandFlowGrid(int[] cells, int paddingLeft,
+            int paddingTop, int paddingRight, int paddingBottom, int width, int maxColumns,
+            boolean topTight, int minContentHeight);
     private static native int nativeKeySkinSkeuoBase(int level, boolean gradientEnabled,
             float position, boolean function);
 }
