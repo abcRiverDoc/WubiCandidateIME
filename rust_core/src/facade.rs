@@ -1048,3 +1048,131 @@ mod tests {
         // as a measurement tool + first-12 equality proof, not a perf win.
     }
 }
+
+/// v6.6.899 (batch 4): floating-card geometry + candidate grid + fit factor.
+pub fn follow_far_field_editor(
+    cursor_valid: bool,
+    screen_h_px: i32,
+    keyboard_h_px: i32,
+    editor_bottom: f32,
+    cursor_screen_y: f32,
+    dp36: i32,
+    dp180: i32,
+) -> bool {
+    crate::followlayout::far_field_editor(
+        cursor_valid, screen_h_px, keyboard_h_px, editor_bottom, cursor_screen_y, dp36, dp180,
+    )
+}
+
+pub fn follow_far_field_reach_pct(v: i32) -> i32 {
+    crate::followlayout::far_field_reach_pct(v)
+}
+
+pub fn follow_far_field_ceiling(physical_cap: i32, screen_h_px: i32, reach_pct: i32) -> i32 {
+    crate::followlayout::far_field_ceiling(physical_cap, screen_h_px, reach_pct)
+}
+
+pub fn follow_far_field_target(
+    screen_h_px: i32,
+    keyboard_h_px: i32,
+    editor_bottom: f32,
+    cursor_valid: bool,
+    cursor_screen_y: f32,
+    dp36: i32,
+    field_gap_px: i32,
+    ceiling: i32,
+    fixed_px: i32,
+) -> i32 {
+    crate::followlayout::far_field_target(
+        screen_h_px, keyboard_h_px, editor_bottom, cursor_valid, cursor_screen_y, dp36,
+        field_gap_px, ceiling, fixed_px,
+    )
+}
+
+pub fn follow_far_field_auto(
+    screen_h_px: i32,
+    keyboard_h_px: i32,
+    editor_bottom: f32,
+    no_cursor_field_px: i32,
+    field_gap_px: i32,
+    fixed_px: i32,
+    physical_cap: i32,
+) -> i32 {
+    crate::followlayout::far_field_auto(
+        screen_h_px, keyboard_h_px, editor_bottom, no_cursor_field_px, field_gap_px, fixed_px,
+        physical_cap,
+    )
+}
+
+pub fn follow_physical_cap(
+    screen_h_px: i32,
+    screen_h_live: i32,
+    keyboard_h_px: i32,
+    dp24: i32,
+    compact: bool,
+    dp72: i32,
+    fixed_px: i32,
+) -> i32 {
+    crate::followlayout::physical_headroom_cap(
+        screen_h_px, screen_h_live, keyboard_h_px, dp24, compact, dp72, fixed_px,
+    )
+}
+
+pub fn follow_compact_display(screen_h_px: i32, keyboard_h_px: i32, dp700: i32) -> bool {
+    crate::followlayout::compact_display(screen_h_px, keyboard_h_px, dp700)
+}
+
+pub fn follow_card_alpha(top: f32, safe_top: f32, h: f32, kb_top: f32) -> i32 {
+    crate::followlayout::card_alpha_for_edge(top, safe_top, h, kb_top)
+}
+
+pub fn cand_badge_text(slot: i32) -> Option<String> {
+    crate::candlayout::badge_text(slot).0
+}
+
+pub fn cand_badge_dim(slot: i32) -> bool {
+    crate::candlayout::badge_text(slot).1
+}
+
+pub fn cand_fit_factor(vw: f32) -> f32 {
+    crate::candlayout::fit_factor(vw)
+}
+
+/// `FlexCandidateView.onMeasure` flow-wrap plan: `[x0, y0, x1, y1, ...,
+/// usedW, usedH]` (one flat i32 array, no per-cell allocation in Java).
+#[allow(clippy::too_many_arguments)]
+pub fn cand_flow_grid(
+    cells: &[i32],
+    padding_left: i32,
+    padding_top: i32,
+    padding_right: i32,
+    padding_bottom: i32,
+    width: i32,
+    max_columns: i32,
+    top_tight: bool,
+    min_content_height: i32,
+) -> Vec<i32> {
+    let boxes: Vec<crate::candlayout::CellBox> = cells
+        .chunks_exact(6)
+        .map(|c| crate::candlayout::CellBox {
+            w: c[0],
+            h: c[1],
+            left_margin: c[2],
+            right_margin: c[3],
+            top_margin: c[4],
+            bottom_margin: c[5],
+        })
+        .collect();
+    let g = crate::candlayout::flow_grid(
+        &boxes, padding_left, padding_top, padding_right, padding_bottom, width, max_columns,
+        top_tight, min_content_height,
+    );
+    let mut out = Vec::with_capacity(g.x.len() * 2 + 2);
+    for i in 0..g.x.len() {
+        out.push(g.x[i]);
+        out.push(g.y[i]);
+    }
+    out.push(g.used_w);
+    out.push(g.used_h);
+    out
+}

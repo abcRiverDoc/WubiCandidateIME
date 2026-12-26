@@ -331,14 +331,9 @@ public class FlexCandidateView extends ViewGroup {
             // Badge = the key that picks this candidate: candidate 1 = space
             // (no badge), 2/3/4 = ，/。/ /, then 5..9, 0 (10th) and a dimmed
             // positional number beyond that.
-            String badgeText = null;
-            boolean badgeDim = false;
-            if (slot == 1) badgeText = "，";
-            else if (slot == 2) badgeText = "。";
-            else if (slot == 3) badgeText = "/";
-            else if (slot >= 4 && slot <= 8) badgeText = badgeNum(slot + 1);
-            else if (slot == 9) badgeText = "0";
-            else if (slot >= 10) { badgeText = badgeNum(slot + 1); badgeDim = true; }
+            // v6.6.899: badge table lives in rust_core/src/candlayout.rs.
+            String badgeText = NativeCore.candBadgeText(slot);
+            boolean badgeDim = NativeCore.candBadgeDim(slot);
             int cellColor = st.color;
             if (st.gradient) {
                 // 10 chips span the whole ramp (same step as a keyboard
@@ -590,10 +585,8 @@ public class FlexCandidateView extends ViewGroup {
             if (hit != null) return hit.floatValue();
 
             float vw = visualWidth(s);
-            float factor = vw <= 1.2f ? 1.06f
-                    : vw <= 2.4f ? 1.0f
-                    : vw <= 4.5f ? 0.90f
-                    : vw <= 6.5f ? 0.80f : 0.68f;
+            // v6.6.899: factor table lives in rust_core/src/candlayout.rs.
+            float factor = NativeCore.candFitFactor(vw);
             float size = base * factor;
             float floor = Math.max(13f, base * 0.62f);
             Paint p = sMeasurePaint;
@@ -819,10 +812,45 @@ public class FlexCandidateView extends ViewGroup {
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int width = MeasureSpec.getSize(widthMeasureSpec);
+        // v6.6.899: the flow-wrap grid arithmetic lives in
+        // rust_core/src/candlayout.rs; the view only measures its children
+        // and applies the returned plan.
+        int[] cells = collectCells(width);
+        GridPlan plan = gridPlan(cells, width, width - getPaddingLeft() - getPaddingRight());
+        int desiredW = plan.usedW;
+        int desiredH = Math.max(plan.usedH, minContentHeight);
+        setMeasuredDimension(resolveSize(desiredW, widthMeasureSpec),
+                resolveSize(desiredH, heightMeasureSpec));
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        int width = getMeasuredWidth();
+        // Children were measured in onMeasure; reuse the same plan so layout
+        // can never drift from the measured positions.
+        int[] cells = collectCells(width);
+        GridPlan plan = gridPlan(cells, width, width - getPaddingLeft() - getPaddingRight());
+        int idx = 0;
+        for (int i = 0; i < getChildCount(); i++) {
+            View c = getChildAt(i);
+            if (c.getVisibility() == GONE) continue;
+            int cx = plan.x[idx];
+            int cy = plan.y[idx];
+            idx++;
+            c.layout(cx, cy, cx + c.getMeasuredWidth(), cy + c.getMeasuredHeight());
+        }
+    }
+
+    /** Flat cell boxes for the visible children: [w, h, l, t, r, b] each,
+     *  after measuring them at the given width. */
+    private int[] collectCells(int width) {
         int avail = width - getPaddingLeft() - getPaddingRight();
-        int x = 0, y = getPaddingTop(), rowH = 0, used = 0, col = 0;
-        // v4.0.17: 悬浮框首行上边距归零，候选球直接贴在框顶标题栏下沿。
-        boolean firstRow = true;
+        int n = 0;
+        for (int i = 0; i < getChildCount(); i++) {
+            if (getChildAt(i).getVisibility() != GONE) n++;
+        }
+        int[] cells = new int[n * 6];
+        int k = 0;
         for (int i = 0; i < getChildCount(); i++) {
             View c = getChildAt(i);
             if (c.getVisibility() == GONE) continue;
@@ -830,62 +858,56 @@ public class FlexCandidateView extends ViewGroup {
                     (ViewGroup.MarginLayoutParams) c.getLayoutParams();
             c.measure(MeasureSpec.makeMeasureSpec(avail, MeasureSpec.AT_MOST),
                     MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-            int cw = c.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
-            // Hard cap first: at most maxColumns chips per row. Width-driven
-            // wrapping still applies so an extra-long word can never overflow.
-            boolean fullRow = maxColumns > 0 && col >= maxColumns;
-            if (x > 0 && (fullRow || x + cw > avail)) {
-                y += rowH;
-                rowH = 0;
-                x = 0;
-                col = 0;
-                firstRow = false;
-            }
-            int topM = (topTight && firstRow) ? 0 : lp.topMargin;
-            int ch = c.getMeasuredHeight() + topM + lp.bottomMargin;
-            x += cw;
-            col++;
-            used = Math.max(used, x);
-            rowH = Math.max(rowH, ch);
+            cells[k] = c.getMeasuredWidth();
+            cells[k + 1] = c.getMeasuredHeight();
+            cells[k + 2] = lp.leftMargin;
+            cells[k + 3] = lp.rightMargin;
+            cells[k + 4] = lp.topMargin;
+            cells[k + 5] = lp.bottomMargin;
+            k += 6;
         }
-        y += rowH;
-        int desiredW = used + getPaddingLeft() + getPaddingRight();
-        // Keep a constant height while typing: 1-row and 2-row candidate sets
-        // must NOT resize the IME window (that was the visible flicker).
-        int desiredH = Math.max(y + getPaddingBottom(), minContentHeight);
-        setMeasuredDimension(resolveSize(desiredW, widthMeasureSpec),
-                resolveSize(desiredH, heightMeasureSpec));
+        return cells;
     }
 
-    @Override
-    protected void onLayout(boolean changed, int l, int t, int r, int b) {
-        int avail = getMeasuredWidth() - getPaddingLeft() - getPaddingRight();
-        int x = getPaddingLeft(), y = getPaddingTop(), rowH = 0, col = 0;
-        boolean firstRow = true;
-        for (int i = 0; i < getChildCount(); i++) {
-            View c = getChildAt(i);
-            if (c.getVisibility() == GONE) continue;
-            ViewGroup.MarginLayoutParams lp =
-                    (ViewGroup.MarginLayoutParams) c.getLayoutParams();
-            int cw = c.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
-            boolean fullRow = maxColumns > 0 && col >= maxColumns;
-            if (x > getPaddingLeft() && (fullRow
-                    || x + cw > getPaddingLeft() + avail)) {
-                x = getPaddingLeft();
-                y += rowH;
-                rowH = 0;
-                col = 0;
-                firstRow = false;
+    /** Run the native grid planner; falls back to a single column if the
+     *  library is unavailable so the view never loses its children. */
+    private GridPlan gridPlan(int[] cells, int width, int avail) {
+        int[] out = NativeCore.candFlowGrid(cells, getPaddingLeft(), getPaddingTop(),
+                getPaddingRight(), getPaddingBottom(), width, maxColumns, topTight,
+                minContentHeight);
+        if (out == null || out.length < 2) {
+            GridPlan g = new GridPlan();
+            int n = cells.length / 6;
+            g.x = new int[n];
+            g.y = new int[n];
+            int y = getPaddingTop();
+            for (int i = 0; i < n; i++) {
+                g.x[i] = getPaddingLeft();
+                g.y[i] = y;
+                y += cells[i * 6 + 1] + cells[i * 6 + 5];
             }
-            int topM = (topTight && firstRow) ? 0 : lp.topMargin;
-            int ch = c.getMeasuredHeight() + topM + lp.bottomMargin;
-            int cx = x + lp.leftMargin;
-            int cy = y + topM;
-            c.layout(cx, cy, cx + c.getMeasuredWidth(), cy + c.getMeasuredHeight());
-            x += cw;
-            col++;
-            rowH = Math.max(rowH, ch);
+            g.usedW = avail + getPaddingLeft() + getPaddingRight();
+            g.usedH = y;
+            return g;
         }
+        int n = (out.length - 2) / 2;
+        GridPlan g = new GridPlan();
+        g.x = new int[n];
+        g.y = new int[n];
+        for (int i = 0; i < n; i++) {
+            g.x[i] = out[i * 2];
+            g.y[i] = out[i * 2 + 1];
+        }
+        g.usedW = out[out.length - 2];
+        g.usedH = out[out.length - 1];
+        return g;
+    }
+
+    private static final class GridPlan {
+        int[] x;
+        int[] y;
+        int usedW;
+        int usedH;
     }
 
     @Override
