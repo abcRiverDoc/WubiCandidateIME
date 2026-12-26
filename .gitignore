@@ -7,3 +7,4 @@ keystore/
 __pycache__/
 *.pyc
 .DS_Store
+/rust_core/target_host/

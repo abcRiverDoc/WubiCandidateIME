@@ -1188,4 +1188,43 @@ public final class NativeCore {
     private static native String[] nativePredictQuery(String context, long nowMs, int limit);
     private static native String nativePredictExport();
     private static native boolean nativePredictImport(String data);
+
+    // ---- v6.6.899: clipboard shape filter + digest, card layout signature ----
+    public static boolean looksSensitiveClip(String s) {
+        try {
+            if (!ensureLoaded() || s == null) return false;
+            return nativeLooksSensitiveClip(s);
+        } catch (Throwable ignored) { return false; }
+    }
+
+    public static String clipDigest(String s) {
+        try {
+            if (!ensureLoaded() || s == null) return null;
+            return nativeClipDigest(s);
+        } catch (Throwable ignored) { return null; }
+    }
+
+    public static long followCardSignature(long contentSig, int widthCapPx, int heightCapPx,
+                                           int styleGen, int chipsMaxH) {
+        try {
+            if (!ensureLoaded()) return 0L;
+            return nativeFollowCardSignature(contentSig, widthCapPx, heightCapPx,
+                    styleGen, chipsMaxH);
+        } catch (Throwable ignored) { return 0L; }
+    }
+
+    public static String displayLabel(String k, boolean chineseMode, int page, boolean sciDeg) {
+        try {
+            if (!ensureLoaded() || k == null) return k;
+            String r = nativeDisplayLabel(k, chineseMode, page, sciDeg);
+            return r != null ? r : k;
+        } catch (Throwable ignored) { return k; }
+    }
+
+    private static native boolean nativeLooksSensitiveClip(String s);
+    private static native String nativeClipDigest(String s);
+    private static native long nativeFollowCardSignature(long contentSig, int widthCapPx,
+            int heightCapPx, int styleGen, int chipsMaxH);
+    private static native String nativeDisplayLabel(String k, boolean chineseMode,
+            int page, boolean sciDeg);
 }

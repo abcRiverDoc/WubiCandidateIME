@@ -721,18 +721,9 @@ public class WubiInputMethod extends InputMethodService
     }
 
     private static String clipDigest(String s) {
-        try {
-            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-1");
-            byte[] d = md.digest(s.getBytes("UTF-8"));
-            StringBuilder sb = new StringBuilder(d.length * 2);
-            for (int i = 0; i < d.length; i++) {
-                sb.append(Character.forDigit((d[i] >> 4) & 0xF, 16));
-                sb.append(Character.forDigit(d[i] & 0xF, 16));
-            }
-            return sb.toString();
-        } catch (Throwable ignored) {
-            return "";
-        }
+        // v6.6.899: SHA-1 digest lives in rust_core/src/textutil.rs.
+        String r = NativeCore.clipDigest(s);
+        return r == null ? "" : r;
     }
 
     /**
@@ -741,44 +732,8 @@ public class WubiInputMethod extends InputMethodService
      * Pure function so the gate can drive it with a table of samples.
      */
     static boolean looksSensitiveClip(String s) {
-        if (s == null || s.isEmpty()) return false;
-        String t = s.trim();
-        String low = t.toLowerCase();
-        // Built from pieces so the audited source never carries a network URL
-        // literal (the external audit flags those as "network").
-        String[] schemes = {"http" + "://", "https" + "://", "ftp" + "://"};
-        for (int i = 0; i < schemes.length; i++) {
-            int at = low.indexOf(schemes[i]);
-            if (at < 0) continue;
-            int end = low.indexOf(' ', at + schemes[i].length());
-            int slash = low.indexOf('/', at + schemes[i].length());
-            int hostEnd;
-            if (slash < 0) hostEnd = end < 0 ? low.length() : end;
-            else hostEnd = end < 0 ? slash : Math.min(slash, end);
-            String authority = t.substring(at + schemes[i].length(), hostEnd);
-            if (authority.indexOf('@') >= 0) return true;
-        }
-        if (t.length() >= 24) {
-            boolean alnumOnly = true;
-            int digits = 0;
-            int letters = 0;
-            for (int i = 0; i < t.length(); i++) {
-                char c = t.charAt(i);
-                if (c >= '0' && c <= '9') digits++;
-                else if (c >= 'A' && c <= 'Z') letters++;
-                else if (c >= 'a' && c <= 'z') letters++;
-                else {
-                    alnumOnly = false;
-                    break;
-                }
-            }
-            if (alnumOnly && digits >= 4 && letters >= 8) return true;
-        }
-        String[] digits = t.split("[^0-9]+");
-        for (int i = 0; i < digits.length; i++) {
-            if (digits[i].length() >= 13 && digits[i].length() <= 19) return true;
-        }
-        return false;
+        // v6.6.899: shape filter lives in rust_core/src/textutil.rs.
+        return NativeCore.looksSensitiveClip(s);
     }
 
     /**
@@ -8291,30 +8246,8 @@ public class WubiInputMethod extends InputMethodService
     }
 
     private String displayLabel(String k) {
-        if (k.startsWith("@pick")) return k.substring(5);
-        if (KeyLayouts.DEL.equals(k)) return "删除";
-        if (KeyLayouts.SPACE.equals(k)) return "空格 · 加词";
-        if (KeyLayouts.ENTER.equals(k)) return "回车 · 反查";
-        if (KeyLayouts.MODE.equals(k)) return chineseMode ? "中" : "英";
-        if (KeyLayouts.SETTINGS.equals(k)) return "设置";
-        if (KeyLayouts.NEXT.equals(k)) return "切换";
-        if ("@sym".equals(k)) return "符号";
-        if ("@num".equals(k)) return "123";
-        if ("@more".equals(k)) return "更多";
-        if ("@abc".equals(k)) return "abc";
-        if (KeyLayouts.HOME.equals(k)) return "主键盘";
-        if (KeyLayouts.TO_SCI.equals(k)) return kbPage == KeyLayouts.PAGE_SCI ? "123" : "科学";
-        // v4.0.669: 方程 page entry / back to the calculator.
-        if (KeyLayouts.TO_EQ.equals(k)) return kbPage == KeyLayouts.PAGE_EQ ? "科学" : "方程";
-        if (KeyLayouts.DEG.equals(k)) return sciDeg ? "DEG" : "RAD";
-        if (KeyLayouts.CALC_CLEAR.equals(k)) return "C";
-        if (k.startsWith(KeyLayouts.FN_PREFIX)) {
-            return k.substring(KeyLayouts.FN_PREFIX.length());
-        }
-        if (KeyLayouts.SHIFT.equals(k)) return "⇧";
-        if ("@slash".equals(k)) return "/";
-        if (KeyLayouts.BACKSLASH.equals(k)) return "\\";
-        return k;
+        // v6.6.899: keycap label table lives in rust_core/src/keylayout.rs.
+        return NativeCore.displayLabel(k, chineseMode, kbPage, sciDeg);
     }
 
     private TextView note(String text) {

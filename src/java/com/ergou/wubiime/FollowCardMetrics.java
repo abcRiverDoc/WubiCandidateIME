@@ -38,13 +38,9 @@ public final class FollowCardMetrics {
     /** Deterministic 64-bit signature of every input that affects card layout. */
     public static long signature(long contentSig, int widthCapPx, int heightCapPx,
                                  int styleGen, int chipsMaxH) {
-        long h = 0x9E3779B97F4A7C15L;
-        h = h * 31L + contentSig;
-        h = h * 31L + widthCapPx;
-        h = h * 31L + heightCapPx;
-        h = h * 31L + styleGen;
-        h = h * 31L + chipsMaxH;
-        return h;
+        // v6.6.899: signature arithmetic lives in rust_core/src/textutil.rs.
+        return NativeCore.followCardSignature(contentSig, widthCapPx, heightCapPx,
+                styleGen, chipsMaxH);
     }
 
     private static boolean matches(FollowCardMetrics m, long sig, int widthCapPx,

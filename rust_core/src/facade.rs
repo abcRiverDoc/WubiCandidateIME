@@ -552,6 +552,33 @@ pub fn symbols_candidates_flat(code: &str) -> Option<Vec<String>> {
     crate::symbolcand::candidates_flat(code)
 }
 
+/// v6.6.899: clipboard shape filter (`WubiInputMethod.looksSensitiveClip`).
+pub fn looks_sensitive_clip(s: &str) -> bool {
+    crate::textutil::looks_sensitive_clip(s)
+}
+
+/// v6.6.899: clipboard SHA-1 hex digest (`WubiInputMethod.clipDigest`).
+pub fn clip_digest(s: &str) -> Option<String> {
+    Some(crate::textutil::clip_digest(s))
+}
+
+/// v6.6.899: floating-card layout signature (`FollowCardMetrics.signature`).
+pub fn follow_card_signature(
+    content_sig: i64,
+    width_cap_px: i32,
+    height_cap_px: i32,
+    style_gen: i32,
+    chips_max_h: i32,
+) -> i64 {
+    crate::textutil::follow_card_signature(
+        content_sig,
+        width_cap_px,
+        height_cap_px,
+        style_gen,
+        chips_max_h,
+    )
+}
+
 /// v4.1.16: DictEngine state blob encoder (same format as state::parse_blob).
 pub fn state_encode(common: &str, deleted: &[String], force_common: &[String],
                     force_ext: &[String], adds: &[String], perm: &[String],
@@ -640,6 +667,11 @@ pub fn keylayout_rows(page: i32, expanded: bool) -> Option<Vec<Vec<String>>> {
             .map(|r| r.iter().map(|s| (*s).to_string()).collect())
             .collect(),
     )
+}
+
+/// v6.6.899: keycap label for a raw key id.
+pub fn display_label(k: &str, chinese_mode: bool, page: i32, sci_deg: bool) -> Option<String> {
+    Some(crate::keylayout::display_label(k, chinese_mode, page, sci_deg))
 }
 
 pub fn keylayout_page_name(page: i32) -> Option<String> {

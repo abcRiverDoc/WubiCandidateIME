@@ -2401,6 +2401,28 @@ mod bridge {
     }
 
     #[no_mangle]
+    /// v6.6.899: keycap label (`WubiInputMethod.displayLabel`) as a pure fn.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeDisplayLabel<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        k: JString<'local>,
+        chinese_mode: jboolean,
+        page: jint,
+        sci_deg: jboolean,
+    ) -> jstring {
+        let key = match arg_string(&mut env, &k) {
+            Some(v) => v,
+            None => return std::ptr::null_mut(),
+        };
+        let out = guarded(
+            || crate::facade::display_label(&key, chinese_mode != 0, page as i32, sci_deg != 0),
+            None,
+        );
+        opt_jstring(&mut env, out)
+    }
+
+    #[no_mangle]
     pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeKeyLayoutPageName<'local>(
         mut env: JNIEnv<'local>,
         _class: JClass<'local>,
@@ -2555,5 +2577,58 @@ mod bridge {
         } else {
             JNI_FALSE
         }
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeLooksSensitiveClip<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        s: JString<'local>,
+    ) -> jboolean {
+        let v = match arg_string(&mut env, &s) {
+            Some(v) => v,
+            None => return JNI_FALSE,
+        };
+        if guarded(|| crate::facade::looks_sensitive_clip(&v), false) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeClipDigest<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        s: JString<'local>,
+    ) -> jstring {
+        let v = match arg_string(&mut env, &s) {
+            Some(v) => v,
+            None => return std::ptr::null_mut(),
+        };
+        let out = guarded(|| crate::facade::clip_digest(&v), None);
+        opt_jstring(&mut env, out)
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeFollowCardSignature<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        content_sig: jlong,
+        width_cap_px: jint,
+        height_cap_px: jint,
+        style_gen: jint,
+        chips_max_h: jint,
+    ) -> jlong {
+        guarded(
+            || crate::facade::follow_card_signature(
+                content_sig,
+                width_cap_px as i32,
+                height_cap_px as i32,
+                style_gen as i32,
+                chips_max_h as i32,
+            ),
+            0i64,
+        )
     }
 }

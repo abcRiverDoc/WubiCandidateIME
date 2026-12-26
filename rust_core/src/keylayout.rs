@@ -91,6 +91,46 @@ pub fn page_name(page: i32) -> &'static str {
     }
 }
 
+/// v6.6.899: `WubiInputMethod.displayLabel` — the key label shown on the
+/// keycap for a raw key id (`@del`, `@pick4`, `@fn:sin(`, ...).
+///
+/// `chinese_mode` / `page` / `sci_deg` are the only host state the Java
+/// method read; passing them in keeps the mapping pure.
+pub fn display_label(k: &str, chinese_mode: bool, page: i32, sci_deg: bool) -> String {
+    if let Some(rest) = k.strip_prefix("@pick") {
+        return rest.to_string();
+    }
+    match k {
+        "@del" => return "删除".to_string(),
+        "@space" => return "空格 · 加词".to_string(),
+        "@enter" => return "回车 · 反查".to_string(),
+        "@mode" => return if chinese_mode { "中" } else { "英" }.to_string(),
+        "@settings" => return "设置".to_string(),
+        "@next" => return "切换".to_string(),
+        "@sym" => return "符号".to_string(),
+        "@num" => return "123".to_string(),
+        "@more" => return "更多".to_string(),
+        "@abc" => return "abc".to_string(),
+        "@home" => return "主键盘".to_string(),
+        "@sci" => {
+            return if page == 4 { "123" } else { "科学" }.to_string();
+        }
+        "@eq" => {
+            return if page == 5 { "科学" } else { "方程" }.to_string();
+        }
+        "@deg" => return if sci_deg { "DEG" } else { "RAD" }.to_string(),
+        "@calcclear" => return "C".to_string(),
+        "@shift" => return "⇧".to_string(),
+        "@slash" => return "/".to_string(),
+        "@backslash" => return "\\".to_string(),
+        _ => {}
+    }
+    if let Some(rest) = k.strip_prefix("@fn:") {
+        return rest.to_string();
+    }
+    k.to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -148,5 +188,34 @@ mod tests {
         assert_eq!(page_name(4), "科学计算");
         assert_eq!(page_name(5), "方程符号");
         assert_eq!(page_name(6), "字母");
+    }
+
+    #[test]
+    fn display_label_golden_from_java() {
+        assert_eq!(display_label("@pick4", true, 0, true), "4");
+        assert_eq!(display_label("@del", true, 0, true), "删除");
+        assert_eq!(display_label("@space", true, 0, true), "空格 · 加词");
+        assert_eq!(display_label("@enter", true, 0, true), "回车 · 反查");
+        assert_eq!(display_label("@mode", true, 0, true), "中");
+        assert_eq!(display_label("@mode", false, 0, true), "英");
+        assert_eq!(display_label("@settings", true, 0, true), "设置");
+        assert_eq!(display_label("@next", true, 0, true), "切换");
+        assert_eq!(display_label("@sym", true, 0, true), "符号");
+        assert_eq!(display_label("@num", true, 0, true), "123");
+        assert_eq!(display_label("@more", true, 0, true), "更多");
+        assert_eq!(display_label("@abc", true, 0, true), "abc");
+        assert_eq!(display_label("@home", true, 0, true), "主键盘");
+        assert_eq!(display_label("@sci", true, 4, true), "123");
+        assert_eq!(display_label("@sci", true, 1, true), "科学");
+        assert_eq!(display_label("@eq", true, 5, true), "科学");
+        assert_eq!(display_label("@eq", true, 4, true), "方程");
+        assert_eq!(display_label("@deg", true, 0, true), "DEG");
+        assert_eq!(display_label("@deg", true, 0, false), "RAD");
+        assert_eq!(display_label("@calcclear", true, 0, true), "C");
+        assert_eq!(display_label("@fn:sin(", true, 4, true), "sin(");
+        assert_eq!(display_label("@shift", true, 0, true), "⇧");
+        assert_eq!(display_label("@slash", true, 0, true), "/");
+        assert_eq!(display_label("@backslash", true, 0, true), "\\");
+        assert_eq!(display_label("q", true, 0, true), "q");
     }
 }
