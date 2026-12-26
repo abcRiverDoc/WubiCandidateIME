@@ -2747,7 +2747,7 @@ public class SettingsActivity extends Activity {
     private void requestRecordAudioIfNeeded() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 == PackageManager.PERMISSION_GRANTED) {
-            toast("麦克风权限已开启，可长按「。」使用系统离线语音");
+            toast("麦克风权限已开启，可点顶部「语音」按钮使用内置离线语音");
             finish();
             return;
         }

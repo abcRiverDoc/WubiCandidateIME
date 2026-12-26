@@ -17,7 +17,7 @@ import java.util.Set;
 /**
  * Wubi98 glyph decomposition and the common / extended character sets.
  *
- * Built offline from the local 大猫 方案 file wb_spelling.dict.yaml:
+ * Built offline from the standard Wubi-98 glyph spelling table:
  *   GB2312 (6763 chars) -> common set
  *   GBK-only            -> extended set
  * plus full code, pinyin and PUA root glyphs for every character.
