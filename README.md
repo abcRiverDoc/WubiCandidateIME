@@ -143,6 +143,6 @@ cd rust_core && cargo test --lib
 
 如果这个项目对你有帮助，欢迎扫码赞赏支持开发：
 
-<img src="docs/sponsor.jpg" alt="Zhy 的赞赏码" width="240" />
+<img src="docs/sponsor.jpg" alt="赞赏码" width="240" />
 
 谢谢！
