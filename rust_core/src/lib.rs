@@ -91,6 +91,7 @@ pub mod asrtext;
 pub mod candstyle;
 pub mod candlayout;
 pub mod followlayout;
+pub mod uiutil;
 pub mod predict;
 
 // ------------------------------------------------------------------
@@ -3107,6 +3108,390 @@ mod bridge {
             return std::ptr::null_mut();
         }
         to_int_array(&mut env, &grid)
+    }
+
+    // ---- v6.6.899 (batch 5): remaining UI/editor pure decisions (uiutil.rs) ----
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiIsPrivateEditor<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        info_present: jboolean,
+        ime_options: jint,
+        input_type: jint,
+    ) -> jboolean {
+        guarded(
+            || crate::facade::ui_is_private_editor(info_present != 0, ime_options as i32,
+                    input_type as i32) as jboolean,
+            0,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiComputeSplit<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        mode: jint,
+        screen_w_dp: jint,
+        smallest_w_dp: jint,
+        live_w_dp: jint,
+    ) -> jboolean {
+        guarded(
+            || crate::facade::ui_compute_split(
+                mode as i32, screen_w_dp as i32, smallest_w_dp as i32, live_w_dp as i32,
+            ) as jboolean,
+            0,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiSplitGapPx<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        split_mode: jboolean,
+        live_w_px: jint,
+        dp70: jint,
+        dp240: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::ui_split_gap_px(
+                split_mode != 0, live_w_px as i32, dp70 as i32, dp240 as i32,
+            ),
+            0,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiAutoHeightCapDp<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        screen_h_dp: jint,
+        min_kb_dp: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::ui_auto_height_cap_dp(screen_h_dp as i32, min_kb_dp as i32),
+            320,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiSavedHeightDp<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        has_pref: jboolean,
+        pref_dp: jint,
+        screen_h_dp: jint,
+        smallest_w_dp: jint,
+        min_kb_dp: jint,
+        default_kb_dp: jint,
+        cap_dp: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::ui_saved_height_dp(
+                has_pref != 0, pref_dp as i32, screen_h_dp as i32, smallest_w_dp as i32,
+                min_kb_dp as i32, default_kb_dp as i32, cap_dp as i32,
+            ),
+            default_kb_dp as i32,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiGlyphTextSize<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        height_dp: jint,
+        rows: jint,
+        scale_pct: jint,
+        folded: jboolean,
+        letter_page: jboolean,
+        w_dp: jint,
+        cols: jint,
+    ) -> jfloat {
+        guarded(
+            || crate::facade::ui_glyph_text_size(
+                height_dp as i32, rows as i32, scale_pct as i32, folded != 0,
+                letter_page != 0, w_dp as i32, cols as i32,
+            ),
+            18.0,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiLabelTextSize<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        len: jint,
+        glyph: jfloat,
+        folded: jboolean,
+        page: jint,
+        w_dp: jint,
+        cols: jint,
+        height_dp: jint,
+        rows: jint,
+    ) -> jfloat {
+        guarded(
+            || crate::facade::ui_label_text_size(
+                len as i32, glyph, folded != 0, page as i32, w_dp as i32, cols as i32,
+                height_dp as i32, rows as i32,
+            ),
+            18.0,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiPanelRestore<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        parent_w: jint,
+        parent_h: jint,
+        w: jint,
+        x: jint,
+        y: jint,
+        h: jint,
+        dp220: jint,
+        dp16: jint,
+        dp4: jint,
+        dp60: jint,
+        dp150: jint,
+        dp620: jint,
+    ) -> jintArray {
+        let out = guarded(
+            || crate::facade::ui_panel_restore(
+                parent_w as i32, parent_h as i32, w as i32, x as i32, y as i32, h as i32,
+                dp220 as i32, dp16 as i32, dp4 as i32, dp60 as i32, dp150 as i32, dp620 as i32,
+            ),
+            Vec::new(),
+        );
+        if out.is_empty() {
+            return std::ptr::null_mut();
+        }
+        to_int_array(&mut env, &out)
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiPanelDragX<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        start_left: jint,
+        dx: jint,
+        panel_w: jint,
+        parent_w: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::ui_panel_drag_x(
+                start_left as i32, dx as i32, panel_w as i32, parent_w as i32,
+            ),
+            0,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiPanelDragY<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        start_top: jint,
+        dy: jint,
+        parent_h: jint,
+        dp60: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::ui_panel_drag_y(
+                start_top as i32, dy as i32, parent_h as i32, dp60 as i32,
+            ),
+            0,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiPanelResizeW<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        start_w: jint,
+        dx: jint,
+        left: jint,
+        parent_w: jint,
+        dp220: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::ui_panel_resize_w(
+                start_w as i32, dx as i32, left as i32, parent_w as i32, dp220 as i32,
+            ),
+            dp220 as i32,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiPanelResizeH<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        start_h: jint,
+        dy: jint,
+        dp180: jint,
+        dp620: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::ui_panel_resize_h(
+                start_h as i32, dy as i32, dp180 as i32, dp620 as i32,
+            ),
+            dp180 as i32,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiDelSwipe<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        dx: jfloat,
+        dy: jfloat,
+        dp40: jint,
+    ) -> jboolean {
+        guarded(
+            || crate::facade::ui_del_swipe_recognized(dx, dy, dp40 as i32) as jboolean,
+            0,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiClockFormatTime<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        hour24: jint,
+        minute: jint,
+        is_24h: jboolean,
+    ) -> jstring {
+        let out = guarded(
+            || crate::facade::ui_clock_format_time(hour24 as i32, minute as i32, is_24h != 0),
+            String::new(),
+        );
+        if out.is_empty() {
+            return std::ptr::null_mut();
+        }
+        to_jstring(&mut env, out)
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiClockMinuteDelay<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        now_ms: jlong,
+    ) -> jlong {
+        guarded(|| crate::facade::ui_clock_next_minute_delay(now_ms), 60_000)
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiClockTap<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        taps: jint,
+        last_tap_at: jlong,
+        up_ms: jlong,
+        hold_ms: jlong,
+        max_hold_ms: jlong,
+        gap_ms: jlong,
+    ) -> jni::sys::jlongArray {
+        let out_v = guarded(
+            || crate::facade::ui_clock_tap(
+                taps as i32, last_tap_at, up_ms, hold_ms, max_hold_ms, gap_ms,
+            ),
+            vec![taps as i64, last_tap_at, 0],
+        );
+        let out: [jlong; 3] = [out_v[0], out_v[1], out_v[2]];
+        let arr = match env.new_long_array(3) {
+            Ok(a) => a,
+            Err(_) => {
+                clear(&mut env);
+                return std::ptr::null_mut();
+            }
+        };
+        if env.set_long_array_region(&arr, 0, &out).is_err() {
+            clear(&mut env);
+            return std::ptr::null_mut();
+        }
+        arr.into_raw()
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiAutoDebounce<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        edit_seq: jlong,
+        rebuilt_seq: jlong,
+        now_ms: jlong,
+        first_pending_at: jlong,
+        debounce_ms: jlong,
+        max_coalesce_ms: jlong,
+    ) -> jboolean {
+        guarded(
+            || crate::facade::ui_auto_debounce(
+                edit_seq, rebuilt_seq, now_ms, first_pending_at, debounce_ms, max_coalesce_ms,
+            ) as jboolean,
+            1,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiJobAdmit<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        pending: jint,
+        max_pending: jint,
+    ) -> jboolean {
+        guarded(
+            || crate::facade::ui_job_admit(pending as i32, max_pending as i32) as jboolean,
+            1,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiClipAccept<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        text_len: jint,
+        min_len: jint,
+        max_len: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::ui_clip_accept(text_len as i32, min_len as i32, max_len as i32),
+            -1,
+        )
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiRimeCodeLike<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        s: JString<'local>,
+    ) -> jboolean {
+        let s = match arg_string(&mut env, &s) {
+            Some(v) => v,
+            None => return 0,
+        };
+        guarded(|| crate::facade::ui_rime_code_like(&s) as jboolean, 0)
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiRimeHasNonAscii<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        s: JString<'local>,
+    ) -> jboolean {
+        let s = match arg_string(&mut env, &s) {
+            Some(v) => v,
+            None => return 0,
+        };
+        guarded(|| crate::facade::ui_rime_has_non_ascii(&s) as jboolean, 0)
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiClipEvictCount<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        len_before: jint,
+        capacity: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::ui_clip_evict_count(len_before as i32, capacity as i32),
+            0,
+        )
     }
 
     #[no_mangle]

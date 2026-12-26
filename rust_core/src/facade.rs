@@ -1191,3 +1191,124 @@ pub fn cand_flow_grid(
     out.push(g.used_h);
     out
 }
+
+/// v6.6.899 (batch 5): remaining UI/editor pure decisions (uiutil.rs).
+pub fn ui_is_private_editor(info_present: bool, ime_options: i32, input_type: i32) -> bool {
+    crate::uiutil::is_private_editor(info_present, ime_options, input_type)
+}
+
+pub fn ui_compute_split(mode: i32, screen_w_dp: i32, smallest_w_dp: i32, live_w_dp: i32) -> bool {
+    crate::uiutil::compute_split(mode, screen_w_dp, smallest_w_dp, live_w_dp)
+}
+
+pub fn ui_split_gap_px(split_mode: bool, live_w_px: i32, dp70: i32, dp240: i32) -> i32 {
+    crate::uiutil::split_gap_px(split_mode, live_w_px, dp70, dp240)
+}
+
+pub fn ui_auto_height_cap_dp(screen_h_dp: i32, min_kb_dp: i32) -> i32 {
+    crate::uiutil::auto_height_cap_dp(screen_h_dp, min_kb_dp)
+}
+
+pub fn ui_saved_height_dp(
+    has_pref: bool, pref_dp: i32, screen_h_dp: i32, smallest_w_dp: i32,
+    min_kb_dp: i32, default_kb_dp: i32, cap_dp: i32,
+) -> i32 {
+    crate::uiutil::saved_height_dp(
+        has_pref, pref_dp, screen_h_dp, smallest_w_dp, min_kb_dp, default_kb_dp, cap_dp,
+    )
+}
+
+pub fn ui_glyph_text_size(
+    height_dp: i32, rows: i32, scale_pct: i32, folded: bool, letter_page: bool,
+    w_dp: i32, cols: i32,
+) -> f32 {
+    crate::uiutil::glyph_text_size(height_dp, rows, scale_pct, folded, letter_page, w_dp, cols)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn ui_label_text_size(
+    len: i32, glyph: f32, folded: bool, page: i32, w_dp: i32, cols: i32,
+    height_dp: i32, rows: i32,
+) -> f32 {
+    crate::uiutil::label_text_size(len, glyph, folded, page, w_dp, cols, height_dp, rows)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn ui_panel_restore(
+    parent_w: i32, parent_h: i32, w: i32, x: i32, y: i32, h: i32,
+    dp220: i32, dp16: i32, dp4: i32, dp60: i32, dp150: i32, dp620: i32,
+) -> Vec<i32> {
+    let (w, x, y, h) = crate::uiutil::panel_restore(
+        parent_w, parent_h, w, x, y, h, dp220, dp16, dp4, dp60, dp150, dp620,
+    );
+    vec![w, x, y, h]
+}
+
+pub fn ui_panel_drag_x(start_left: i32, dx: i32, panel_w: i32, parent_w: i32) -> i32 {
+    crate::uiutil::panel_drag_x(start_left, dx, panel_w, parent_w)
+}
+
+pub fn ui_panel_drag_y(start_top: i32, dy: i32, parent_h: i32, dp60: i32) -> i32 {
+    crate::uiutil::panel_drag_y(start_top, dy, parent_h, dp60)
+}
+
+pub fn ui_panel_resize_w(start_w: i32, dx: i32, left: i32, parent_w: i32, dp220: i32) -> i32 {
+    crate::uiutil::panel_resize_w(start_w, dx, left, parent_w, dp220)
+}
+
+pub fn ui_panel_resize_h(start_h: i32, dy: i32, dp180: i32, dp620: i32) -> i32 {
+    crate::uiutil::panel_resize_h(start_h, dy, dp180, dp620)
+}
+
+pub fn ui_del_swipe_recognized(dx: f32, dy: f32, dp40: i32) -> bool {
+    crate::uiutil::del_swipe_recognized(dx, dy, dp40)
+}
+
+pub fn ui_clock_format_time(hour24: i32, minute: i32, is_24h: bool) -> String {
+    crate::uiutil::clock_format_time(hour24, minute, is_24h)
+}
+
+pub fn ui_clock_next_minute_delay(now_ms: i64) -> i64 {
+    crate::uiutil::clock_next_minute_delay(now_ms)
+}
+
+pub fn ui_auto_debounce(
+    edit_seq: i64, rebuilt_seq: i64, now_ms: i64, first_pending_at: i64,
+    debounce_ms: i64, max_coalesce_ms: i64,
+) -> bool {
+    crate::uiutil::auto_debounce(
+        edit_seq, rebuilt_seq, now_ms, first_pending_at, debounce_ms, max_coalesce_ms,
+    )
+}
+
+pub fn ui_job_admit(pending: i32, max_pending: i32) -> bool {
+    crate::uiutil::job_admit(pending, max_pending)
+}
+
+pub fn ui_clip_accept(text_len: i32, min_len: i32, max_len: i32) -> i32 {
+    match crate::uiutil::clip_accept(text_len, min_len, max_len) {
+        Some(v) => v,
+        None => -1,
+    }
+}
+
+pub fn ui_clip_evict_count(len_before: i32, capacity: i32) -> i32 {
+    crate::uiutil::clip_evict_count(len_before, capacity)
+}
+
+/// `MinimalClock.onTap`: `[taps, last_tap_at, fired]` (flat, no tuples).
+pub fn ui_clock_tap(taps: i32, last_tap_at: i64, up_ms: i64, hold_ms: i64,
+                    max_hold_ms: i64, gap_ms: i64) -> Vec<i64> {
+    let (fired, t, last) = crate::uiutil::clock_tap(
+        taps, last_tap_at, up_ms, hold_ms, max_hold_ms, gap_ms,
+    );
+    vec![t as i64, last, if fired { 1 } else { 0 }]
+}
+
+pub fn ui_rime_code_like(s: &str) -> bool {
+    crate::uiutil::rime_code_like(s)
+}
+
+pub fn ui_rime_has_non_ascii(s: &str) -> bool {
+    crate::uiutil::rime_has_non_ascii(s)
+}

@@ -1440,11 +1440,214 @@ public final class NativeCore {
     private static native int[] nativeStickySlotOrder(int[] raw);
     private static native int nativeStickyAddTarget(int[] order, String[] slots);
     private static native int[] nativeStickyTouchOrder(int[] order, int slot, boolean pinNew);
+    // ---- v6.6.899 (batch 5): remaining UI/editor pure decisions ----
+    public static boolean uiIsPrivateEditor(boolean infoPresent, int imeOptions, int inputType) {
+        try {
+            if (!ensureLoaded()) return false;
+            return nativeUiIsPrivateEditor(infoPresent, imeOptions, inputType);
+        } catch (Throwable ignored) { return false; }
+    }
+
+    public static boolean uiComputeSplit(int mode, int screenWDp, int smallestWDp, int liveWDp) {
+        try {
+            if (!ensureLoaded()) return mode == 1;
+            return nativeUiComputeSplit(mode, screenWDp, smallestWDp, liveWDp);
+        } catch (Throwable ignored) { return mode == 1; }
+    }
+
+    public static int uiSplitGapPx(boolean splitMode, int liveWPx, int dp70, int dp240) {
+        try {
+            if (!ensureLoaded()) return splitMode ? dp70 : 0;
+            return nativeUiSplitGapPx(splitMode, liveWPx, dp70, dp240);
+        } catch (Throwable ignored) { return splitMode ? dp70 : 0; }
+    }
+
+    public static int uiAutoHeightCapDp(int screenHDp, int minKbDp) {
+        try {
+            if (!ensureLoaded()) return 320;
+            return nativeUiAutoHeightCapDp(screenHDp, minKbDp);
+        } catch (Throwable ignored) { return 320; }
+    }
+
+    public static int uiSavedHeightDp(boolean hasPref, int prefDp, int screenHDp,
+                                      int smallestWDp, int minKbDp, int defaultKbDp,
+                                      int capDp) {
+        try {
+            if (!ensureLoaded()) return defaultKbDp;
+            return nativeUiSavedHeightDp(hasPref, prefDp, screenHDp, smallestWDp,
+                    minKbDp, defaultKbDp, capDp);
+        } catch (Throwable ignored) { return defaultKbDp; }
+    }
+
+    public static float uiGlyphTextSize(int heightDp, int rows, int scalePct,
+                                        boolean folded, boolean letterPage, int wDp,
+                                        int cols) {
+        try {
+            if (!ensureLoaded()) return 18.0f;
+            return nativeUiGlyphTextSize(heightDp, rows, scalePct, folded, letterPage,
+                    wDp, cols);
+        } catch (Throwable ignored) { return 18.0f; }
+    }
+
+    public static float uiLabelTextSize(int len, float glyph, boolean folded, int page,
+                                        int wDp, int cols, int heightDp, int rows) {
+        try {
+            if (!ensureLoaded()) return 18.0f;
+            return nativeUiLabelTextSize(len, glyph, folded, page, wDp, cols, heightDp, rows);
+        } catch (Throwable ignored) { return 18.0f; }
+    }
+
+    public static int[] uiPanelRestore(int parentW, int parentH, int w, int x, int y, int h,
+                                       int dp220, int dp16, int dp4, int dp60, int dp150,
+                                       int dp620) {
+        try {
+            if (!ensureLoaded()) return null;
+            return nativeUiPanelRestore(parentW, parentH, w, x, y, h, dp220, dp16, dp4,
+                    dp60, dp150, dp620);
+        } catch (Throwable ignored) { return null; }
+    }
+
+    public static int uiPanelDragX(int startLeft, int dx, int panelW, int parentW) {
+        try {
+            if (!ensureLoaded()) return startLeft + dx;
+            return nativeUiPanelDragX(startLeft, dx, panelW, parentW);
+        } catch (Throwable ignored) { return startLeft + dx; }
+    }
+
+    public static int uiPanelDragY(int startTop, int dy, int parentH, int dp60) {
+        try {
+            if (!ensureLoaded()) return startTop + dy;
+            return nativeUiPanelDragY(startTop, dy, parentH, dp60);
+        } catch (Throwable ignored) { return startTop + dy; }
+    }
+
+    public static int uiPanelResizeW(int startW, int dx, int left, int parentW, int dp220) {
+        try {
+            if (!ensureLoaded()) return startW + dx;
+            return nativeUiPanelResizeW(startW, dx, left, parentW, dp220);
+        } catch (Throwable ignored) { return startW + dx; }
+    }
+
+    public static int uiPanelResizeH(int startH, int dy, int dp180, int dp620) {
+        try {
+            if (!ensureLoaded()) return startH + dy;
+            return nativeUiPanelResizeH(startH, dy, dp180, dp620);
+        } catch (Throwable ignored) { return startH + dy; }
+    }
+
+    public static boolean uiDelSwipe(float dx, float dy, int dp40) {
+        try {
+            if (!ensureLoaded()) return false;
+            return nativeUiDelSwipe(dx, dy, dp40);
+        } catch (Throwable ignored) { return false; }
+    }
+
+    public static String uiClockFormatTime(int hour24, int minute, boolean is24h) {
+        try {
+            if (!ensureLoaded()) return null;
+            return nativeUiClockFormatTime(hour24, minute, is24h);
+        } catch (Throwable ignored) { return null; }
+    }
+
+    public static long uiClockMinuteDelay(long nowMs) {
+        try {
+            if (!ensureLoaded()) return 60000L;
+            return nativeUiClockMinuteDelay(nowMs);
+        } catch (Throwable ignored) { return 60000L; }
+    }
+
+    public static boolean uiAutoDebounce(long editSeq, long rebuiltSeq, long nowMs,
+                                         long firstPendingAt, long debounceMs,
+                                         long maxCoalesceMs) {
+        try {
+            if (!ensureLoaded()) return true;
+            return nativeUiAutoDebounce(editSeq, rebuiltSeq, nowMs, firstPendingAt,
+                    debounceMs, maxCoalesceMs);
+        } catch (Throwable ignored) { return true; }
+    }
+
+    public static boolean uiJobAdmit(int pending, int maxPending) {
+        try {
+            if (!ensureLoaded()) return pending < maxPending;
+            return nativeUiJobAdmit(pending, maxPending);
+        } catch (Throwable ignored) { return pending < maxPending; }
+    }
+
+    public static int uiClipAccept(int textLen, int minLen, int maxLen) {
+        try {
+            if (!ensureLoaded()) return textLen >= minLen ? Math.min(textLen, maxLen) : -1;
+            return nativeUiClipAccept(textLen, minLen, maxLen);
+        } catch (Throwable ignored) { return textLen >= minLen ? Math.min(textLen, maxLen) : -1; }
+    }
+
+    public static int uiClipEvictCount(int lenBefore, int capacity) {
+        try {
+            if (!ensureLoaded()) return Math.max(0, lenBefore + 1 - capacity);
+            return nativeUiClipEvictCount(lenBefore, capacity);
+        } catch (Throwable ignored) { return Math.max(0, lenBefore + 1 - capacity); }
+    }
+
     private static native boolean nativeFarFieldEditor(boolean cursorValid, int screenHpx,
             int keyboardHpx, float editorBottom, float cursorScreenY, int dp36, int dp180);
     private static native int nativeAutoHeadroomNeeded(int screenHpx, int keyboardHpx,
             float cursorScreenY, int cardBudgetPx, int gapPx, int minPx, int maxPx);
     private static native int nativeFarFieldReachPct(int v);
+    private static native boolean nativeUiIsPrivateEditor(boolean infoPresent, int imeOptions,
+            int inputType);
+    private static native boolean nativeUiComputeSplit(int mode, int screenWDp,
+            int smallestWDp, int liveWDp);
+    private static native int nativeUiSplitGapPx(boolean splitMode, int liveWPx, int dp70,
+            int dp240);
+    private static native int nativeUiAutoHeightCapDp(int screenHDp, int minKbDp);
+    private static native int nativeUiSavedHeightDp(boolean hasPref, int prefDp, int screenHDp,
+            int smallestWDp, int minKbDp, int defaultKbDp, int capDp);
+    private static native float nativeUiGlyphTextSize(int heightDp, int rows, int scalePct,
+            boolean folded, boolean letterPage, int wDp, int cols);
+    private static native float nativeUiLabelTextSize(int len, float glyph, boolean folded,
+            int page, int wDp, int cols, int heightDp, int rows);
+    private static native int[] nativeUiPanelRestore(int parentW, int parentH, int w, int x,
+            int y, int h, int dp220, int dp16, int dp4, int dp60, int dp150, int dp620);
+    private static native int nativeUiPanelDragX(int startLeft, int dx, int panelW,
+            int parentW);
+    private static native int nativeUiPanelDragY(int startTop, int dy, int parentH, int dp60);
+    private static native int nativeUiPanelResizeW(int startW, int dx, int left, int parentW,
+            int dp220);
+    private static native int nativeUiPanelResizeH(int startH, int dy, int dp180, int dp620);
+    private static native boolean nativeUiDelSwipe(float dx, float dy, int dp40);
+    private static native String nativeUiClockFormatTime(int hour24, int minute,
+            boolean is24h);
+    private static native long nativeUiClockMinuteDelay(long nowMs);
+    private static native boolean nativeUiAutoDebounce(long editSeq, long rebuiltSeq,
+            long nowMs, long firstPendingAt, long debounceMs, long maxCoalesceMs);
+    public static long[] uiClockTap(int taps, long lastTapAt, long upMs, long holdMs,
+                                    long maxHoldMs, long gapMs) {
+        try {
+            if (!ensureLoaded()) return null;
+            return nativeUiClockTap(taps, lastTapAt, upMs, holdMs, maxHoldMs, gapMs);
+        } catch (Throwable ignored) { return null; }
+    }
+
+    private static native long[] nativeUiClockTap(int taps, long lastTapAt, long upMs,
+            long holdMs, long maxHoldMs, long gapMs);
+    public static boolean uiRimeCodeLike(String s) {
+        try {
+            if (!ensureLoaded() || s == null) return false;
+            return nativeUiRimeCodeLike(s);
+        } catch (Throwable ignored) { return false; }
+    }
+
+    public static boolean uiRimeHasNonAscii(String s) {
+        try {
+            if (!ensureLoaded() || s == null) return false;
+            return nativeUiRimeHasNonAscii(s);
+        } catch (Throwable ignored) { return false; }
+    }
+
+    private static native boolean nativeUiRimeCodeLike(String s);
+    private static native boolean nativeUiRimeHasNonAscii(String s);
+    private static native boolean nativeUiJobAdmit(int pending, int maxPending);
+    private static native int nativeUiClipAccept(int textLen, int minLen, int maxLen);
+    private static native int nativeUiClipEvictCount(int lenBefore, int capacity);
     private static native int nativeFarFieldCeiling(int physicalCap, int screenHpx,
             int reachPct);
     private static native int nativeFarFieldTarget(int screenHpx, int keyboardHpx,

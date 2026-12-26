@@ -73,13 +73,13 @@ final class NativeJobQueue {
      */
     boolean post(final Runnable job, final String name, final long limitMs) {
         if (job == null) return false;
-        if (pending.incrementAndGet() > MAX_PENDING) {
-            pending.decrementAndGet();
+        if (!NativeCore.uiJobAdmit(pending.get(), MAX_PENDING)) {
             rejected.incrementAndGet();
             // No logcat by project privacy policy: the rejection is observable
             // through rejectedCount() for diagnostics/tests instead.
             return false;
         }
+        pending.incrementAndGet();
         final long limit = limitMs > 0 ? limitMs : DEFAULT_LIMIT_MS;
         boolean queued = handler.post(new Runnable() {
             public void run() {

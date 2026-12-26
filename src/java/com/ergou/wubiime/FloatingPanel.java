@@ -185,25 +185,27 @@ public class FloatingPanel extends LinearLayout {
     private void restoreGeometry() {
         FrameLayout.LayoutParams p = lp();
         if (p == null) return;
-        int maxW = Math.max(dp(220), parentW() - dp(16));
         int w = dp(lookupSlot
                 ? sp.getInt(SettingsActivity.KEY_LOOKUP_W_DP, -1)
                 : sp.getInt(SettingsActivity.KEY_PANEL_W_DP, -1));
-        if (w <= 0) w = maxW;
-        p.width = clamp(w, dp(220), maxW);
         int x = dp(lookupSlot
                 ? sp.getInt(SettingsActivity.KEY_LOOKUP_X_DP, 8)
                 : sp.getInt(SettingsActivity.KEY_PANEL_X_DP, 8));
-        p.leftMargin = clamp(x, 0, Math.max(0, parentW() - p.width - dp(4)));
         int y = dp(lookupSlot
                 ? sp.getInt(SettingsActivity.KEY_LOOKUP_Y_DP, 0)
                 : sp.getInt(SettingsActivity.KEY_PANEL_Y_DP, 0));
-        p.topMargin = clamp(y, 0, Math.max(0, parentH() - dp(60)));
-        setLayoutParams(p);
         int hpx = dp(lookupSlot
                 ? sp.getInt(SettingsActivity.KEY_LOOKUP_H_DP, 300)
                 : sp.getInt(SettingsActivity.KEY_PANEL_H_DP, 240));
-        lastHostH = clamp(hpx, dp(150), dp(620));
+        // v6.6.899: the clamp arithmetic lives in rust_core/src/uiutil.rs.
+        int[] g = NativeCore.uiPanelRestore(parentW(), parentH(), w, x, y, hpx,
+                dp(220), dp(16), dp(4), dp(60), dp(150), dp(620));
+        if (g == null || g.length < 4) return;
+        p.width = g[0];
+        p.leftMargin = g[1];
+        p.topMargin = g[2];
+        lastHostH = g[3];
+        setLayoutParams(p);
         if (host != null) host.onHostResize(lastHostH);
     }
 
@@ -249,10 +251,10 @@ public class FloatingPanel extends LinearLayout {
                     dragFeedback(true);
                     return true;
                 case MotionEvent.ACTION_MOVE:
-                    p.leftMargin = clamp(startLeft + (int) (e.getRawX() - downX),
-                            0, Math.max(0, parentW() - p.width));
-                    p.topMargin = clamp(startTop + (int) (e.getRawY() - downY),
-                            0, Math.max(0, parentH() - dp(60)));
+                    p.leftMargin = NativeCore.uiPanelDragX(startLeft,
+                            (int) (e.getRawX() - downX), p.width, parentW());
+                    p.topMargin = NativeCore.uiPanelDragY(startTop,
+                            (int) (e.getRawY() - downY), parentH(), dp(60));
                     setLayoutParams(p);
                     return true;
                 case MotionEvent.ACTION_UP:
@@ -277,11 +279,11 @@ public class FloatingPanel extends LinearLayout {
                     startH = parentH();
                     return true;
                 case MotionEvent.ACTION_MOVE:
-                    p.width = clamp(startW + (int) (e.getRawX() - downX),
-                            dp(220), Math.max(dp(220), parentW() - p.leftMargin));
+                    p.width = NativeCore.uiPanelResizeW(startW,
+                            (int) (e.getRawX() - downX), p.leftMargin, parentW(), dp(220));
                     setLayoutParams(p);
-                    lastHostH = clamp(startH + (int) (e.getRawY() - downY),
-                            dp(180), dp(620));
+                    lastHostH = NativeCore.uiPanelResizeH(startH,
+                            (int) (e.getRawY() - downY), dp(180), dp(620));
                     if (host != null) host.onHostResize(lastHostH);
                     return true;
                 case MotionEvent.ACTION_UP:
@@ -312,7 +314,4 @@ public class FloatingPanel extends LinearLayout {
 
     private int dp(int v) { return (int) (v * d + 0.5f); }
     private int pxToDp(int px) { return (int) (px / d + 0.5f); }
-    private int clamp(int v, int lo, int hi) {
-        return v < lo ? lo : (v > hi ? hi : v);
-    }
 }

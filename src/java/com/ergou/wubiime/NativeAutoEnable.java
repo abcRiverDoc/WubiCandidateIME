@@ -120,9 +120,9 @@ final class NativeAutoEnable {
                 // If edits arrived while we waited and we are still inside the
                 // quiet window, wait for the rest before rebuilding.
                 long now = System.currentTimeMillis();
-                boolean recent = now - firstPendingAt < DEBOUNCE_MS
-                        && editSeq.get() != rebuiltSeq.get();
-                if (recent && now - firstPendingAt < MAX_COALESCE_MS) {
+                // v6.6.899: the quiet-window decision lives in uiutil.rs.
+                if (!NativeCore.uiAutoDebounce(editSeq.get(), rebuiltSeq.get(), now,
+                        firstPendingAt, DEBOUNCE_MS, MAX_COALESCE_MS)) {
                     if (queued.compareAndSet(0, 1)) {
                         handler.postDelayed(this, DEBOUNCE_MS);
                     }
