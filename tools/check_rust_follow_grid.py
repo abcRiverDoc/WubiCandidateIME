@@ -30,8 +30,9 @@ G = Gate(120, "rust-follow-grid")
 JNI = (
     "nativeFarFieldEditor", "nativeFarFieldReachPct", "nativeFarFieldCeiling",
     "nativeFarFieldTarget", "nativeFarFieldAuto", "nativeFollowPhysicalCap",
-    "nativeFollowCompactDisplay", "nativeFollowCardAlpha", "nativeCandBadgeText",
-    "nativeCandBadgeDim", "nativeCandFitFactor", "nativeCandFlowGrid",
+    "nativeFollowCompactDisplay", "nativeFollowCardAlpha", "nativeAutoHeadroomNeeded",
+    "nativeCandBadgeText", "nativeCandBadgeDim", "nativeCandFitFactor",
+    "nativeCandFlowGrid",
 )
 
 
@@ -49,13 +50,15 @@ def main():
             "pub fn far_field_auto(",
             "pub fn physical_headroom_cap(",
             "pub fn compact_display(",
+            "pub fn auto_headroom_needed(",
             "pub fn card_alpha_for_edge(",
             "fn far_field_detection_matches_java()",
             "fn physical_cap_and_compact_display()",
             "fn auto_strip_uses_editor_rect_and_physical_cap()",
+            "fn auto_headroom_needed_clamps_to_bounds()",
             "fn edge_alpha_full_inside_safe_area()"):
         G.ok(marker in fl, "followlayout.rs contains " + marker[:56])
-    G.ok(fl.count("#[test]") >= 7, "followlayout.rs has >= 7 unit tests")
+    G.ok(fl.count("#[test]") >= 8, "followlayout.rs has >= 8 unit tests")
     # The Java branches must not survive as local fallbacks in Rust.
     G.ok("if v == 0 {\n        35" in fl, "reach percent table is Rust-owned")
 
@@ -90,6 +93,7 @@ def main():
                  "crate::facade::follow_physical_cap(",
                  "crate::facade::follow_compact_display(",
                  "crate::facade::follow_card_alpha(",
+                 "crate::facade::follow_auto_headroom_needed(",
                  "crate::facade::cand_badge_text(",
                  "crate::facade::cand_badge_dim(",
                  "crate::facade::cand_fit_factor(",
@@ -105,6 +109,7 @@ def main():
                 "pub fn follow_physical_cap(",
                 "pub fn follow_compact_display(",
                 "pub fn follow_card_alpha(",
+                "pub fn follow_auto_headroom_needed(",
                 "pub fn cand_badge_text(slot: i32) -> Option<String>",
                 "pub fn cand_badge_dim(slot: i32) -> bool",
                 "pub fn cand_fit_factor(vw: f32) -> f32",
@@ -121,6 +126,7 @@ def main():
     nc = G.read(java + "NativeCore.java")
     for marker in (
             "public static boolean farFieldEditor(boolean cursorValid, int screenHpx, int keyboardHpx,",
+            "public static int autoHeadroomNeeded(int screenHpx, int keyboardHpx, float cursorScreenY,",
             "public static int farFieldReachPct(int v)",
             "public static int farFieldCeiling(int physicalCap, int screenHpx, int reachPct)",
             "public static int farFieldTarget(int screenHpx, int keyboardHpx, float editorBottom,",
@@ -133,6 +139,7 @@ def main():
             "public static float candFitFactor(float vw)",
             "public static int[] candFlowGrid(int[] cells, int paddingLeft, int paddingTop,",
             "private static native boolean nativeFarFieldEditor(",
+            "private static native int nativeAutoHeadroomNeeded(int screenHpx, int keyboardHpx,",
             "private static native int nativeFarFieldReachPct(int v);",
             "private static native int nativeFarFieldCeiling(",
             "private static native int nativeFarFieldTarget(",
@@ -155,6 +162,7 @@ def main():
             "return NativeCore.farFieldAuto(screenHpx, keyboardHpx, editorBottomScreenY,",
             "return NativeCore.farFieldTarget(screenHpx, keyboardHpx, editorBottomScreenY,",
             "return NativeCore.followCompactDisplay(sh, keyboardHpx, dp(700));",
+            "int needed = NativeCore.autoHeadroomNeeded(screenHpx, keyboardHpx,",
             "return NativeCore.followPhysicalCap(screenHpx, liveSize[1], keyboardHpx,"):
         G.ok(marker in wi, "WubiInputMethod delegates: " + marker[:52])
     for gone in (
@@ -162,7 +170,10 @@ def main():
             "return v == 0 ? 35 : (v == 2 ? 55 : 45);",
             "int safe = screenHpx > 0 ? screenHpx * farFieldReachPct() / 100 : cap;",
             "int byRatio = compactDisplay(sh) ? sh * 55 / 100 : byWindow;",
-            "int floor = Math.min(dp(72), byRatio);"):
+            "int floor = Math.min(dp(72), byRatio);",
+            "int needed = (keyboardTop - (int) cursorScreenY) + cardBudget + gap;",
+            "if (needed < min) needed = min;",
+            "if (needed > max) needed = max;"):
         G.ok(gone not in wi, "Java arithmetic removed: " + gone[:52])
 
     fc = G.read(java + "FlexCandidateView.java")

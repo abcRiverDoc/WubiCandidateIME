@@ -1932,13 +1932,12 @@ public class WubiInputMethod extends InputMethodService
                     ? dp(followChips.rowHeightDp()) : dp(48);
             int cardBudget = rowHpx * 2 + dp(56);
             int gap = followGapPx();
-            int keyboardTop = screenHpx - keyboardHpx;
-            // Headroom needed to place the card's bottom just above the caret.
-            int needed = (keyboardTop - (int) cursorScreenY) + cardBudget + gap;
+            // Headroom needed to place the card's bottom just above the caret
+            // (v6.6.899: the clamp arithmetic lives in followlayout.rs).
             int max = maxAutoHeadroomPx();
             int min = Math.min(fixedHeadroomPx(), max);
-            if (needed < min) needed = min;
-            if (needed > max) needed = max;
+            int needed = NativeCore.autoHeadroomNeeded(screenHpx, keyboardHpx,
+                    cursorScreenY, cardBudget, gap, min, max);
             if (autoHeadroomPx > 0 && Math.abs(needed - autoHeadroomPx) < dp(16)) {
                 // v66e: still remember it -- the next onStartInputView restores
                 // from here, and a stale value would reintroduce the first-key

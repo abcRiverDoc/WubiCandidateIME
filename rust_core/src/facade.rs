@@ -1049,6 +1049,21 @@ mod tests {
     }
 }
 
+/// v6.6.899 (batch 4): legacy caret-following strip height.
+pub fn follow_auto_headroom_needed(
+    screen_h_px: i32,
+    keyboard_h_px: i32,
+    cursor_screen_y: f32,
+    card_budget_px: i32,
+    gap_px: i32,
+    min_px: i32,
+    max_px: i32,
+) -> i32 {
+    crate::followlayout::auto_headroom_needed(
+        screen_h_px, keyboard_h_px, cursor_screen_y, card_budget_px, gap_px, min_px, max_px,
+    )
+}
+
 /// v6.6.899 (batch 4): floating-card geometry + candidate grid + fit factor.
 pub fn follow_far_field_editor(
     cursor_valid: bool,

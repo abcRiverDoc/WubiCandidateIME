@@ -168,6 +168,29 @@ pub fn physical_headroom_cap(
     cap.max(floor)
 }
 
+/// `WubiInputMethod.updateAutoHeadroom` legacy (caret-following) strip:
+/// the headroom needed to place the card's bottom just above the caret,
+/// clamped to `[min, max]`.
+pub fn auto_headroom_needed(
+    screen_h_px: i32,
+    keyboard_h_px: i32,
+    cursor_screen_y: f32,
+    card_budget_px: i32,
+    gap_px: i32,
+    min_px: i32,
+    max_px: i32,
+) -> i32 {
+    let keyboard_top = screen_h_px - keyboard_h_px;
+    let mut needed = (keyboard_top - cursor_screen_y as i32) + card_budget_px + gap_px;
+    if needed < min_px {
+        needed = min_px;
+    }
+    if needed > max_px {
+        needed = max_px;
+    }
+    needed
+}
+
 /// `WubiInputMethod.compactDisplay`: short cover display, or one where the
 /// keyboard eats most of the height.
 pub fn compact_display(screen_h_px: i32, keyboard_h_px: i32, dp700: i32) -> bool {
@@ -295,6 +318,18 @@ mod tests {
         assert!(compact_display(600, 0, 700));
         assert!(compact_display(1000, 600, 700));
         assert!(!compact_display(1000, 400, 700));
+    }
+
+    #[test]
+    fn auto_headroom_needed_clamps_to_bounds() {
+        // keyboardTop 1300, cursor at 900 -> 400 + budget 152 + gap 8 = 560
+        assert_eq!(auto_headroom_needed(2200, 900, 900.0, 152, 8, 480, 1200), 560);
+        // huge room is capped by max
+        assert_eq!(auto_headroom_needed(2200, 900, 100.0, 152, 8, 480, 700), 700);
+        // negative room falls back to min
+        assert_eq!(auto_headroom_needed(2200, 900, 1400.0, 152, 8, 480, 1200), 480);
+        // zero max collapses to min... and then max wins
+        assert_eq!(auto_headroom_needed(2200, 900, 900.0, 152, 8, 480, 300), 300);
     }
 
     #[test]

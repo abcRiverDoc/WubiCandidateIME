@@ -1324,6 +1324,15 @@ public final class NativeCore {
         } catch (Throwable ignored) { return false; }
     }
 
+    public static int autoHeadroomNeeded(int screenHpx, int keyboardHpx, float cursorScreenY,
+                                         int cardBudgetPx, int gapPx, int minPx, int maxPx) {
+        try {
+            if (!ensureLoaded()) return minPx;
+            return nativeAutoHeadroomNeeded(screenHpx, keyboardHpx, cursorScreenY,
+                    cardBudgetPx, gapPx, minPx, maxPx);
+        } catch (Throwable ignored) { return minPx; }
+    }
+
     public static int farFieldReachPct(int v) {
         try {
             if (!ensureLoaded()) return 45;
@@ -1433,6 +1442,8 @@ public final class NativeCore {
     private static native int[] nativeStickyTouchOrder(int[] order, int slot, boolean pinNew);
     private static native boolean nativeFarFieldEditor(boolean cursorValid, int screenHpx,
             int keyboardHpx, float editorBottom, float cursorScreenY, int dp36, int dp180);
+    private static native int nativeAutoHeadroomNeeded(int screenHpx, int keyboardHpx,
+            float cursorScreenY, int cardBudgetPx, int gapPx, int minPx, int maxPx);
     private static native int nativeFarFieldReachPct(int v);
     private static native int nativeFarFieldCeiling(int physicalCap, int screenHpx,
             int reachPct);

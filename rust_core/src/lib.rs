@@ -2916,6 +2916,27 @@ mod bridge {
     }
 
     #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeAutoHeadroomNeeded<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        screen_h_px: jint,
+        keyboard_h_px: jint,
+        cursor_screen_y: jfloat,
+        card_budget_px: jint,
+        gap_px: jint,
+        min_px: jint,
+        max_px: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::follow_auto_headroom_needed(
+                screen_h_px as i32, keyboard_h_px as i32, cursor_screen_y,
+                card_budget_px as i32, gap_px as i32, min_px as i32, max_px as i32,
+            ),
+            min_px as i32,
+        )
+    }
+
+    #[no_mangle]
     pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeFarFieldCeiling<'local>(
         _env: JNIEnv<'local>,
         _class: JClass<'local>,
