@@ -22,4 +22,5 @@
 
 - 默认内置词库由 [yanhuacuo/98wubi-tables](https://github.com/yanhuacuo/98wubi-tables)
   （The Unlicense，公有领域）生成，**不含任何第三方私有词库或个人词频数据**。
+- 公开版**不分发任何有版权、Copyleft 或需署名的第三方词典**（含内置反查词典、拼音反查词库、英文词表、OpenCC 繁简转换表与第三方字根字体）；完整清单见 [词典清单与版权边界](docs/DICTIONARIES.md)。
 - 本仓库不含用户词库、构建日志、签名密钥、个人路径或账号凭据。
