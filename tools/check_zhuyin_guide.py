@@ -30,12 +30,21 @@ def main():
     lines = []
     if os.path.isfile(asset):
         lines = open(asset, encoding="utf-8").read().splitlines()
-    G.ok(len(lines) >= 90_000, "pinyin table covers >= 90k chars (%d)" % len(lines))
+    G.ok(len(lines) >= 26_000, "pinyin table covers >= 26k chars (%d)" % len(lines))
     table = dict(l.split("\t", 1) for l in lines if "\t" in l)
-    G.ok(table.get("中") == "zhōng" and table.get("国") == "guó"
-       and table.get("好") == "hǎo", "tone-marked golden vectors")
+    G.ok(table.get("一") == "yī" and table.get("中") == "zhōng"
+       and table.get("国") == "guó" and table.get("好") == "hǎo",
+       "tone-marked golden vectors")
     G.ok(all("\t" in l and len(l.split("\t")[0]) == 1 for l in lines),
        "every line is `char\\tpinyin`")
+    # v6.6.906: clean the asset instead of shipping 71k `GBK` charset tags
+    # from wb_spelling's 3-column radical rows and filtering them at runtime.
+    tonal = "āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜüńňǹḿâêîôûăĕĭŏŭ"
+    def valid_pinyin(s):
+        return bool(s) and all(c.isascii() and c.islower() or c in tonal
+                               or c in "'-" for c in s)
+    G.ok(all(valid_pinyin(v) for v in table.values()),
+       "asset has zero GBK / charset-tag noise (%d clean entries)" % len(table))
 
     print("== Rust zhuyin module + facade + JNI ==")
     rs = G.read("rust_core/src/zhuyin.rs")
