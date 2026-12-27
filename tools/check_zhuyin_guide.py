@@ -78,12 +78,24 @@ def main():
     G.ok("if (backslashPending) {\n            backslashPending = false;"
        in ime and "zhuyinMode = true;" in ime,
        "onLetter enters 以形查音 mode")
-    G.ok("String[] pys = ZhuyinPinyin.annotate(candidates);" in ime
-       and 'zhuyinMode ? "以形查音 "' in ime,
-       "candidate refresh annotates pinyin and shows the 以形查音 header")
+    G.ok("ZhuyinPinyin.annotate(candidates)" in ime
+       and 'zhuyinMode ? "以形查音 "' in ime
+       and 'shown = tx + " " + zhuyinPys[i]' in ime,
+       "candidate refresh renders pinyin in chip text and shows the 以形查音 header")
+    G.ok("int maxComposing = zhuyinMode ? 4" in ime,
+       "zhuyin code length capped at 4 to match desktop max_code_len()")
+    zr = G.read("rust_core/src/zhuyin.rs")
+    G.ok("fn is_pinyin(" in zr and "if py.is_empty() || !is_pinyin(py)" in zr
+       and '⺀\\tGBK\\n' in zr,
+       "Rust loader rejects GBK charset tags and non-pinyin noise")
     G.ok("ZhuyinPinyin.load(WubiInputMethod.this);" in ime
        and "Symbols.load(WubiInputMethod.this);" in ime,
        "startup warm-up loads pinyin + symbol presets into Rust")
+    for handler in ("private void onSpace()", "private void onEnter()",
+                    "private void onLookupEnter()"):
+        body = ime.split(handler, 1)[1].split("\n    }\n", 1)[0] if handler in ime else ""
+        G.ok("backslashPending = false;" in body,
+             "%s cancels a pending backslash route" % handler)
 
     print("== packaging whitelist + version ==")
     build = G.read("tools/build_apk.py")

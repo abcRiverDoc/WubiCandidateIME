@@ -23,6 +23,20 @@ fn slot() -> &'static Mutex<Option<ZhuyinIndex>> {
     IDX.get_or_init(|| Mutex::new(None))
 }
 
+/// A tone-marked pinyin syllable plus optional `'`/`-` syllable separator.
+/// Rejects charset tags like `GBK` and PUA/radical noise from wb_spelling.
+fn is_pinyin(s: &str) -> bool {
+    const TONED: &str = "āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜüńňǹḿâêîôûăĕĭŏŭ";
+    !s.is_empty()
+        && s.chars().all(|c| {
+            c.is_ascii_lowercase()
+                || c == '\''
+                || c == '-'
+                || TONED.contains(c)
+        })
+        && s.chars().any(|c| c.is_ascii_lowercase() || TONED.contains(c))
+}
+
 /// Load `字\t带调拼音` lines. Returns the number of loaded characters.
 /// A failed parse leaves the previous slot untouched.
 pub fn load(raw: &str) -> usize {
@@ -34,8 +48,11 @@ pub fn load(raw: &str) -> usize {
         if chars.len() != 1 {
             continue;
         }
-        let py = py.trim();
-        if py.is_empty() {
+        // v6.6.903: wb_spelling.dict.yaml has 3-column radical rows whose
+        // 3rd field is the charset tag ("GBK"), not a reading. Reject non-
+        // pinyin junk so annotations never show "GBK" for rare characters.
+        let py = py.split('_').next().unwrap_or("").trim();
+        if py.is_empty() || !is_pinyin(py) {
             continue;
         }
         map.insert(chars[0], py.into());
@@ -82,7 +99,7 @@ mod tests {
 
     #[test]
     fn load_phrase_and_batch() {
-        assert_eq!(load("中\tzhōng\n国\tguó\n好\thǎo_hào\n"), 3);
+        assert_eq!(load("中\tzhōng\n国\tguó\n好\thǎo_hào\n⺀\tGBK\n"), 3);
         assert_eq!(phrase_pinyin("中"), "zhōng");
         assert_eq!(phrase_pinyin("中国"), "zhōng'guó");
         assert_eq!(phrase_pinyin("你好"), "");

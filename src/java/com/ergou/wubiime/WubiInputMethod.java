@@ -4665,7 +4665,9 @@ public class WubiInputMethod extends InputMethodService
             scheduleRefreshUi();   // P0-1: coalesce into the next frame
             return;
         }
-        int maxComposing = (sentenceMode && chineseMode && !pinyinMode) ? 24 : 12;
+        // v6.6.903: desktop zhuyin.rs::max_code_len() is 4 (wubi98_ci codes).
+        int maxComposing = zhuyinMode ? 4
+                : ((sentenceMode && chineseMode && !pinyinMode) ? 24 : 12);
         if (composing.length() >= maxComposing) return;
         composing += ch;
         highlighted = 0;
@@ -4951,6 +4953,7 @@ public class WubiInputMethod extends InputMethodService
 
     private void onSpace() {
         flushPendingRefreshUi();   // v6.6.898: candidates may be one frame behind
+        backslashPending = false;  // v6.6.903: "\" + Space cancels the pending route
         if (panelEditActive()) {
             if (panelTargetIsWord && !composing.isEmpty() && !candidates.isEmpty()) {
                 panelCommitCandidate(highlighted);
@@ -4991,6 +4994,7 @@ public class WubiInputMethod extends InputMethodService
 
     private void onEnter() {
         flushPendingRefreshUi();   // v6.6.898: candidates may be one frame behind
+        backslashPending = false;  // v6.6.903: "\" + Enter cancels the pending route
         if (panelEditActive()) { closePanel(); return; }
         if (amountMode) {
             if (!candidates.isEmpty()) commitCandidate(0);
@@ -5021,6 +5025,7 @@ public class WubiInputMethod extends InputMethodService
 
     private void onLookupEnter() {
         flushPendingRefreshUi();   // v6.6.898: candidates may be one frame behind
+        backslashPending = false;  // v6.6.903: cancel any pending "\" route
         String word;
         if (!candidates.isEmpty()) word = current().text;
         else if (!composing.isEmpty()) word = composing;
@@ -5366,6 +5371,9 @@ public class WubiInputMethod extends InputMethodService
             candIdleShown = false;
             return;
         }
+        // v6.6.903: pinyin annotations for `\` guided 以形查音 (rendered in the
+        // chip text; Cand.comment is never drawn by FlexCandidateView).
+        String[] zhuyinPys = null;
         if (amountMode && !panelEditActive()) {
             // v4.0.123: generated amount words never enter the Wubi code path.
             candidates = amountCandidates();
@@ -5391,12 +5399,17 @@ public class WubiInputMethod extends InputMethodService
                 }
             }
         } else if (zhuyinMode && chineseMode && !composing.isEmpty() && engine != null) {
-            // v6.6.902: `\` + wubi letters -> candidate list with tone-marked pinyin comments.
+            // v6.6.903: desktop 形码方案 — `\` + wubi code -> candidates from
+            // the Wubi prefix index, each annotated with tone-marked pinyin.
+            // FlexCandidateView renders only `texts`, so the pinyin must go
+            // into the displayed chip string (commit stays raw `c.text`).
             candidates = engine.candidates(composing);
-            String[] pys = ZhuyinPinyin.annotate(candidates);
-            for (int i = 0; i < candidates.size() && i < pys.length; i++) {
-                if (pys[i] != null && !pys[i].isEmpty()) {
-                    candidates.get(i).comment = pys[i];
+            zhuyinPys = ZhuyinPinyin.annotate(candidates);
+            for (int i = 0; i < candidates.size() && i < zhuyinPys.length; i++) {
+                if (zhuyinPys[i] != null && !zhuyinPys[i].isEmpty()) {
+                    candidates.get(i).comment = zhuyinPys[i];
+                } else {
+                    zhuyinPys[i] = "";
                 }
             }
         } else if (chineseMode && composing.startsWith("/")) {
@@ -5432,6 +5445,10 @@ public class WubiInputMethod extends InputMethodService
                 aiIndices.add(Integer.valueOf(i));
             }
             String shown = isAi ? AiPolicy.DISPLAY_PREFIX + tx : tx;
+            if (zhuyinPys != null && i < zhuyinPys.length
+                    && zhuyinPys[i] != null && !zhuyinPys[i].isEmpty()) {
+                shown = tx + " " + zhuyinPys[i];
+            }
             texts.add(shown);
             textsHash = 31 * textsHash + (shown == null ? 0 : shown.hashCode());
         }
