@@ -389,7 +389,7 @@ mod tests {
   "items": [
     {
       "id": "builtin",
-      "name": "标准98五笔词库",
+      "name": "内置大猫方案 wubi98_ci",
       "db": "wubi98.db",
       "builtin": true,
       "ts": 0
@@ -406,7 +406,7 @@ mod tests {
         let flat = parse_items_flat(text).expect("parses");
         assert_eq!(flat.len(), 10);
         assert_eq!(&flat[0..5], &[
-            "builtin", "标准98五笔词库", "wubi98.db", "1", "0"
+            "builtin", "内置大猫方案 wubi98_ci", "wubi98.db", "1", "0"
         ]);
         assert_eq!(flat[5], "s1700000000000");
         assert_eq!(flat[6], "导入方案 \"测试\" \\ \n 行");

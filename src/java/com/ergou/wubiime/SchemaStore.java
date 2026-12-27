@@ -118,7 +118,7 @@ public class SchemaStore {
      */
     /** meta.source written by tools/make_dict.py. A replaced table says rime-schema. */
     public static final String SHIPPED_SOURCE =
-            "yanhuacuo/98wubi-tables (The Unlicense)";
+            "weasel-custom-src / wubi98_ci + wubi98_dz";
 
     /**
      * Real-data check for "is this still the shipped code table?". Row count
@@ -219,7 +219,7 @@ public class SchemaStore {
     private static JSONObject builtinItem() throws Exception {
         JSONObject o = new JSONObject();
         o.put("id", BUILTIN_ID);
-        o.put("name", "标准98五笔词库");
+        o.put("name", "内置大猫方案 wubi98_ci");
         o.put("db", BUILTIN_DB);
         o.put("builtin", true);
         o.put("ts", 0);
@@ -315,7 +315,7 @@ public class SchemaStore {
             if (!seenBuiltin) {
                 Entry e = new Entry();
                 e.id = BUILTIN_ID;
-                e.name = "标准98五笔词库";
+                e.name = "内置大猫方案 wubi98_ci";
                 e.db = BUILTIN_DB;
                 e.builtin = true;
                 e.entries = probe(new File(ctx.getFilesDir(), BUILTIN_DB));

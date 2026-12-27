@@ -35,6 +35,7 @@ import java.util.Map;
 public class DictLookup {
 
     private static final String SQLITE_MAGIC = "SQLite format 3";
+    private static final String FREEWB_MAGIC = "Freewb Dict";
     private static final String READY = ".ready";
 
     private static final long MIN_DB_BYTES = 1024L;
@@ -77,12 +78,13 @@ public class DictLookup {
         List<String> names = new ArrayList<String>(expectedNames(ctx));
         names.removeAll(disabledNames(ctx));
         if (names.isEmpty()) return false;
-        // v4.0.78: the APK used to bundle eight dictionaries; only 极点汉语
-        // ships now. Upgraded installs still carry the other seven copies in
-        // filesDir, wasting up to ~220 MB of device storage. Delete exactly
-        // those known retired built-ins -- never a file the user dropped in.
+        // v6.6.902: only delete a built-in that is truly absent from the APK
+        // index.json. A user-DISABLED dictionary still ships in the APK, so
+        // its staged copy must stay (deleting it made builtinReady() false and
+        // killed reverse lookup across ALL dictionaries).
+        List<String> shipped = expectedNames(ctx);
         for (String retired : RETIRED_BUILTIN_DICTS) {
-            if (names.contains(retired)) continue;
+            if (shipped.contains(retired)) continue;
             File old = new File(dir, retired);
             if (old.isFile()) {
                 try { old.delete(); } catch (Exception ignored) {}
@@ -200,11 +202,20 @@ public class DictLookup {
                 if (n <= 0) return false;
                 off += n;
             }
-            byte[] magic = SQLITE_MAGIC.getBytes("US-ASCII");
-            for (int i = 0; i < magic.length; i++) {
-                if (head[i] != magic[i]) return false;
+            // v6.6.902: 5 of the 8 built-in dictionaries are Freewb Dict 2.0
+            // (queryFreewb reads them directly), not SQLite. Accept BOTH
+            // native headers so staging never rejects valid built-in DBs.
+            byte[] sqlite = SQLITE_MAGIC.getBytes("US-ASCII");
+            byte[] freewb = FREEWB_MAGIC.getBytes("US-ASCII");
+            boolean isSqlite = head[15] == 0;
+            for (int i = 0; i < sqlite.length; i++) {
+                if (head[i] != sqlite[i]) { isSqlite = false; break; }
             }
-            return head[15] == 0;
+            boolean isFreewb = true;
+            for (int i = 0; i < freewb.length; i++) {
+                if (head[i] != freewb[i]) { isFreewb = false; break; }
+            }
+            return isSqlite || isFreewb;
         } catch (Throwable ignored) {
             return false;
         } finally {
@@ -216,7 +227,11 @@ public class DictLookup {
     public static boolean builtinReady(Context ctx) {
         File dir = new File(ctx.getFilesDir(), "dicts");
         if (!new File(dir, READY).exists()) return false;
-        List<String> names = expectedNames(ctx);
+        // v6.6.902: check the same ENABLED set that ensureBuiltinDicts()
+        // stages. Checking all 8 expected names here made one disabled dict
+        // fail the whole reverse-lookup feature permanently.
+        List<String> names = new ArrayList<String>(expectedNames(ctx));
+        names.removeAll(disabledNames(ctx));
         return !names.isEmpty() && allPresent(dir, names);
     }
 
@@ -503,7 +518,7 @@ public class DictLookup {
         // v4.0.89: honour the user's order (and skip deleted dictionaries).
         List<File> builtins = orderedDicts(ctx);
         if (!builtinReady(ctx) || builtins.isEmpty()) {
-            sb.append("■ 内置反查词典\n    正在准备（首次启动需从安装包复制 8 本词典），稍后再试\n");
+            sb.append("■ 内置反查词典\n    正在准备（首次启动需从安装包复制词典），或已全部禁用\n");
             return sb.toString();
         }
         sb.append("■ 反查词典（").append(builtins.size()).append(" 本，按设置顺序）\n\n");

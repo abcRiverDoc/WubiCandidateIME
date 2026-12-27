@@ -40,10 +40,10 @@ public final class CandidateStyle {
      */
     public static float displayScale(Context c) {
         // v4.0.112: use LIVE metrics first — getResources() can still report
-        // the unfolded screen right after a fold. v4.0.115 raises the cover
-        // scale from 0.72 to 0.76 and the default from 24sp to 26sp:
-        // 26 * 0.76 = 19.8sp, still below the old 0.85 * 24 = 20.4sp that
-        // clipped 「中」, but visibly larger than the current 17.3sp.
+        // the unfolded screen right after a fold. v6.6.901 raises the default
+        // from 26sp to 28sp and sets the cover scale to 0.72:
+        // 28 * 0.72 = 20.16sp, still below the old 0.85 * 24 = 20.4sp that
+        // clipped 「中」 (v4.0.115 was 26 * 0.76 = 19.8sp).
         android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
         int wDp = dm.density > 0
                 ? Math.round(dm.widthPixels / dm.density) : 0;

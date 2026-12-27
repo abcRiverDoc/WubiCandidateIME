@@ -28,7 +28,7 @@ G = Gate(118, "upstream-rimetoy")
 
 API = "https://api.github.com/repos/fxliang/rime.toy/commits?sha=rust&per_page=1"
 REPO = "https://github.com/fxliang/rime.toy"
-BASELINE = "854590b1cf52ea24e4462666cbc2681268990922"
+BASELINE = "4eab76b54b57bd331820f36ce15422c0fe092658"
 SECTION = "### 更新必查基线：rime.toy"
 
 # (source text, marker, human label). All four elements plus the guard rails.

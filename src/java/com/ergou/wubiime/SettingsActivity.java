@@ -662,9 +662,9 @@ public class SettingsActivity extends Activity {
         root.addView(label("借鉴 Trime 的 signed spacing：负值让候选框往输入框方向压，"
                 + "可故意覆盖键盘上沿一点；正值保持距离。", 12, 0xFF777777));
 
-        root.addView(label("候选条底色透明度（0=全透，默认；255=纯白，需要时再恢复浅灰底）", 13, 0xFF1A1A1A));
+        root.addView(label("候选条底色透明度（192=默认半透冷白底，托住候选字；0=全透；255=纯白）", 13, 0xFF1A1A1A));
         LinearLayout alphaRow = row();
-        final int[] alphaVals = {0, 96, 160, 192, 255};
+        final int[] alphaVals = {0, 96, 160, 192, 224, 255};
         for (int i = 0; i < alphaVals.length; i++) {
             final int v = alphaVals[i];
             alphaRow.addView(rowButton(String.valueOf(v), new View.OnClickListener() {
@@ -873,7 +873,7 @@ public class SettingsActivity extends Activity {
     // ------------------------------------------------------------------
 
     private void buildCharsetSection(LinearLayout root) {
-        root.addView(label("字集取自标准98五笔词库的字符集标记：GB2312 的 6763 个字"
+        root.addView(label("字集取自本机大猫方案自带的字符集标记：GB2312 的 6763 个字"
                 + "为常用字，仅 GBK / 超集收录的为扩集字。默认只出常用单字，"
                 + "重码里的生僻字不再占位；词组和自建词始终保留。",
                 12, 0xFF777777));
@@ -1217,7 +1217,7 @@ public class SettingsActivity extends Activity {
 
         root.addView(label("字号（sp）", 14, 0xFF333333));
         LinearLayout sizes = row();
-        final int[] spSizes = {14, 18, 22, 26};
+        final int[] spSizes = {16, 20, 24, 28, 32};
         for (final int s : spSizes) {
             sizes.addView(rowButton(String.valueOf(s), new View.OnClickListener() {
                 public void onClick(View v) {
@@ -2747,7 +2747,7 @@ public class SettingsActivity extends Activity {
     private void requestRecordAudioIfNeeded() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 == PackageManager.PERMISSION_GRANTED) {
-            toast("麦克风权限已开启，可点顶部「语音」按钮使用内置离线语音");
+            toast("麦克风权限已开启，可长按「。」使用系统离线语音");
             finish();
             return;
         }

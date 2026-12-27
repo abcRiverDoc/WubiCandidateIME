@@ -94,7 +94,7 @@ public final class SkinSnapshot {
                 sp.getBoolean(SettingsActivity.KEY_SKIN_ENABLED, true),
                 level,
                 sp.getBoolean(SettingsActivity.KEY_SKEUO_SKIN, true),
-                sp.getInt(SettingsActivity.KEY_CAND_TEXT_SIZE, 26),
+                sp.getInt(SettingsActivity.KEY_CAND_TEXT_SIZE, 28),
                 sp.getInt(SettingsActivity.KEY_CAND_COLOR, 0xFF17212E),
                 sp.getBoolean(SettingsActivity.KEY_CAND_GRADIENT, true),
                 sp.getInt(SettingsActivity.KEY_CAND_FONT, CandidateStyle.FONT_DEFAULT),

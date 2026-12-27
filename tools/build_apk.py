@@ -834,6 +834,12 @@ def build(root, out_apk, ai_mode="auto"):
     run([sys.executable, os.path.join(root, "tools",
                                       "check_rust_ui_util.py")], env=t.env)
 
+    # Pre-build gate #122 (v6.6.902): `\` guided 以形查音 + `/xl` symbol
+    # readiness — compact tone-marked pinyin asset, Rust zhuyin module,
+    # batched JNI, startup warm-up and backslash digit/letter routing.
+    run([sys.executable, os.path.join(root, "tools",
+                                      "check_zhuyin_guide.py")], env=t.env)
+
     # Keep the Rust index in lockstep with the built-in code table. It is a
     # derived asset: regenerating here prevents a stale index ever shipping.
     idx = os.path.join(asset_dir, "wubi_index.bin")
@@ -910,7 +916,9 @@ def build(root, out_apk, ai_mode="auto"):
         "pinyin_common.idx.bin",    # PinyinEngine primary (common, freq-ranked)
         "pinyin_common.dict.txt",   # fallback when the index fails to load
         "t2s_map.txt",              # SimpConverter
-        "symbols.yaml",             # Symbols panel
+        "symbols.yaml",             # Symbols panel (/xx guided symbols)
+        "mysymbols.yaml",           # Symbols panel (\xx guided symbol sets)
+        "zhuyin_pinyin.txt",        # `\` guided 以形查音 tone-marked pinyin
         # v4.0.78: the Terra scheme (pinyin_terra.idx.bin + terra_pinyin /
         # pinyin_simp_wiki yaml, 6.59 MB compressed) is NOT bundled. PinyinEngine
         # degrades a failed Terra load to the common scheme, so selecting Terra

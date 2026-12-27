@@ -848,6 +848,21 @@ public final class NativeCore {
         } catch (Throwable ignored) { return null; }
     }
 
+    // ---- v6.6.902: \ guided 以形查音 tone-marked pinyin ------------------
+    public static int zhuyinLoad(String raw) {
+        try {
+            if (!ensureLoaded() || raw == null) return 0;
+            return nativeZhuyinLoad(raw);
+        } catch (Throwable ignored) { return 0; }
+    }
+
+    public static String[] zhuyinAnnotate(String[] words) {
+        try {
+            if (!ensureLoaded() || words == null) return null;
+            return nativeZhuyinAnnotate(words);
+        } catch (Throwable ignored) { return null; }
+    }
+
     // ---- v4.1.16: DictEngine state blob encoder --------------------------
     public static byte[] stateEncode(String common, String[] deleted, String[] forceCommon,
                                      String[] forceExt, String[] adds, String[] perm,
@@ -1149,6 +1164,8 @@ public final class NativeCore {
     private static native int nativeCountChars(String s);
     private static native boolean nativeSymbolsSet(String[] flat);
     private static native String[] nativeSymbolsCandidates(String code);
+    private static native int nativeZhuyinLoad(String raw);
+    private static native String[] nativeZhuyinAnnotate(String[] words);
     private static native byte[] nativeStateEncode(String common, String[] deleted,
             String[] forceCommon, String[] forceExt, String[] adds, String[] perm,
             String[] learned, String[] pos);

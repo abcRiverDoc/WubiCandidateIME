@@ -8,9 +8,9 @@ User: "折叠屏折叠时汉字显示的太大了...调小一点" then
 
 Contract:
   * candidate displayScale uses LIVE width first (stale config safe);
-  * v4.0.112 folded scale 0.85 -> 0.72; v4.0.115 raises it to 0.76 and the
-    default from 24sp to 26sp (19.8sp effective), still below the old
-    0.85 * 24 = 20.4sp that clipped 「中」;
+  * v4.0.112 folded scale 0.85 -> 0.72; v4.0.115 raised it to 0.76 with 26sp
+    (19.8sp effective); v6.6.901 raises default to 28sp and sets cover scale
+    back to 0.72 (20.16sp effective), still below the 20.4sp that clipped 「中」;
   * unfolded stays 1.0, floor stays 14sp;
   * two-character key labels get a wider side budget (6dp) and 11..18sp cap;
   * no new preference / permission.
@@ -75,28 +75,28 @@ def main():
        "live display width is measured, not stale config")
     # v6.6.667 (P2): the pure numeric scale/clamp rules moved to
     # rust_core/src/candstyle.rs; Java only passes live Android metrics.
-    ok("COVER_SCALE: f32 = 0.76" in rs and "if w_dp > 0 && w_dp < 600" in rs
+    ok("COVER_SCALE: f32 = 0.72" in rs and "if w_dp > 0 && w_dp < 600" in rs
        and "NativeCore.candidateDisplayScale(wDp, swDp)" in scale,
-       "folded candidate scale is 0.76 (v4.0.112 was 0.72)")
+       "folded candidate scale is 0.72 (v6.6.901 raised default to 28sp)")
     ok("screenWidthDp" in scale and "if sw_dp > 0 && sw_dp < 600" in rs,
-       "stale-config fallback also uses 0.76")
+       "stale-config fallback also uses 0.72")
     ok("FULL_SCALE: f32 = 1.0" in rs, "unfolded stays 1.0")
-    ok("0.85f" not in scale and "0.72f" not in scale and "0.85" not in rs
-       and "0.72" not in rs,
-       "old 0.85 and v4.0.112 0.72 folded scales are gone")
+    ok("0.85f" not in scale and "0.76f" not in scale and "0.85" not in rs
+       and "0.76" not in rs,
+       "old 0.85 and v4.0.115 0.76 folded scales are gone")
 
     print("== candidate text-size contract ==")
-    ok("KEY_CAND_TEXT_SIZE, 26" in snap,
-       "default candidate size raised to 26sp (parsed in SkinSnapshot)")
+    ok("KEY_CAND_TEXT_SIZE, 28" in snap,
+       "default candidate size raised to 28sp (parsed in SkinSnapshot)")
     ok("NativeCore.candidateTextSize(v, displayScale(c))" in textsize
        and "clamp_int(raw, 10, 34)" in rs,
        "user candidate size clamp 10..34 retained")
     ok("(v * scale).max(14.0)" in rs,
        "14sp floor retained")
-    ok("19.8sp" in scale and "20.4sp" in scale,
-       "26sp * 0.76 = 19.8sp, still below the old clipped 20.4sp")
+    ok("20.16sp" in scale and "20.4sp" in scale,
+       "28sp * 0.72 = 20.16sp, still below the old clipped 20.4sp")
     ok("return SkinSnapshot.get().candTextSize;" in cs,
-       "settings readout follows the immutable 26sp snapshot")
+       "settings readout follows the immutable 28sp snapshot")
     ok("KEY_CAND_TEXT_SIZE" in sa,
        "existing candidate-size preference is reused")
 
