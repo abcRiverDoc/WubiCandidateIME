@@ -93,6 +93,7 @@ pub mod candlayout;
 pub mod followlayout;
 pub mod uiutil;
 pub mod predict;
+pub mod zhuyin;
 
 // ------------------------------------------------------------------
 // P3: one-shot UTF-8 byte[] transport for the full candidate list.
@@ -2255,6 +2256,35 @@ mod bridge {
             Some(rows) => to_string_array(&mut env, &rows),
             None => std::ptr::null_mut(),
         }
+    }
+
+    /// v6.6.902: load the compact `字\t带调拼音` table for `\` guided 以形查音.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeZhuyinLoad<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        raw: JString<'local>,
+    ) -> jint {
+        let t = match arg_string(&mut env, &raw) {
+            Some(v) => v,
+            None => return 0,
+        };
+        guarded(|| crate::facade::zhuyin_load(&t), 0) as jint
+    }
+
+    /// v6.6.902: batch tone-marked pinyin annotations for candidate words.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeZhuyinAnnotate<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        words: JObjectArray<'local>,
+    ) -> jobjectArray {
+        let w = match arg_string_array(&mut env, &words) {
+            Some(v) => v,
+            None => return std::ptr::null_mut(),
+        };
+        let out = guarded(|| crate::facade::zhuyin_annotate(&w), Vec::new());
+        to_string_array(&mut env, &out)
     }
 
     // ---- v4.1.16: DictEngine state blob encoder --------------------------

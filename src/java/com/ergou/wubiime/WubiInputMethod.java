@@ -590,6 +590,9 @@ public class WubiInputMethod extends InputMethodService
     private int groupStart = 0;
     private boolean chineseMode = true;
     private boolean pinyinMode = false;    // temporary pinyin reverse-lookup
+    // v6.6.902: desktop 0.17.106 `\` guide: `\` + digit -> amount, `\` + letter -> 以形查音
+    private boolean backslashPending = false;
+    private boolean zhuyinMode = false;
     private PinyinEngine pinyinEngine;
     /** Which pinyin dictionary the cached engine was built from. */
     private String loadedPinyinScheme = null;
@@ -872,8 +875,8 @@ public class WubiInputMethod extends InputMethodService
         }
         sp = PreferenceManager.getDefaultSharedPreferences(this);
         // v4.0.47: 候选条透明度（借鉴 Trime 的 layout/alpha）
-        // v6.6.895: 默认全透 —— 用户要键盘背景直接透明，灰色底板让候选发虚。
-        KeySkin.setStripAlpha(sp.getInt(SettingsActivity.KEY_STRIP_ALPHA, 0x00));
+        // v6.6.901: 默认 192 半透冷白底，候选字在深色应用上仍可读；0=全透。
+        KeySkin.setStripAlpha(sp.getInt(SettingsActivity.KEY_STRIP_ALPHA, 0xC0));
         DrawQuality.init(this);
         // v3.8.6: older builds persisted "固定" indefinitely, which silently
         // disabled caret following on the unfolded screen. Follow is the
@@ -945,6 +948,17 @@ public class WubiInputMethod extends InputMethodService
                     // start retries automatically; builtinReady() now verifies the
                     // real DB files instead of trusting the marker's existence.
                     DictLookup.ensureBuiltinDicts(WubiInputMethod.this);
+                } catch (Throwable ignored) {
+                }
+                try {
+                    // v6.6.902: push /xx + \xx symbol presets into the Rust
+                    // guide table at startup; otherwise /xl and friends stay
+                    // empty until the user opens the liquid symbol panel.
+                    Symbols.load(WubiInputMethod.this);
+                } catch (Throwable ignored) {
+                }
+                try {
+                    ZhuyinPinyin.load(WubiInputMethod.this);
                 } catch (Throwable ignored) {
                 }
             }
@@ -4400,6 +4414,13 @@ public class WubiInputMethod extends InputMethodService
             onBackslash();
             return;
         }
+        if (backslashPending && k.length() == 1
+                && k.charAt(0) >= '0' && k.charAt(0) <= '9') {
+            backslashPending = false;
+            startAmountMode();
+            onAmountDigit(k);
+            return;
+        }
         if (amountMode && k.length() == 1
                 && k.charAt(0) >= '0' && k.charAt(0) <= '9') {
             onAmountDigit(k);
@@ -4437,7 +4458,14 @@ public class WubiInputMethod extends InputMethodService
     /** Bottom-row "\" key (and the MORE-page literal) -> amount mode. */
     private void onBackslash() {
         if (panelEditActive()) { panelEditInsert("\\"); return; }
-        if (chineseMode) { startAmountMode(); return; }
+        if (chineseMode) {
+            // v6.6.902: defer the decision until the next key: digits keep
+            // 大写金额, letters switch to 以形查音 (desktop 0.17.106).
+            backslashPending = true;
+            resetAmountMode(false);
+            toast("数字→大写金额，字母→以形查音");
+            return;
+        }
         commitText("\\", true);
     }
 
@@ -4604,13 +4632,21 @@ public class WubiInputMethod extends InputMethodService
             return;
         }
         if (!chineseMode) { commitText(ch, false); return; }
+        if (backslashPending) {
+            backslashPending = false;
+            resetAmountMode(false);
+            zhuyinMode = true;
+            composing = "";
+            highlighted = 0;
+            groupStart = 0;
+        }
         // P0-1 / v6.6.898: before the 5th-letter 顶功 check reads `candidates`,
         // flush any frame-coalesced render so the decision sees fresh results.
         flushPendingRefreshUi();
         // 顶功：已打满 4 码，继续按字母键 → 先把首候选上屏，再用该键开新词。
         // v4.0.999: the explicit 整句 scheme suspends top-commit so multi-
         // character sentence codes are never chopped at the 4th letter.
-        if (!pinyinMode && topCommitEnabled() && composing.length() >= 4
+        if (!pinyinMode && !zhuyinMode && topCommitEnabled() && composing.length() >= 4
                 && !candidates.isEmpty()
                 && !(sentenceMode && chineseMode)) {
             // P4: commitCandidate() used to run a complete refreshUi() with an
@@ -4670,7 +4706,8 @@ public class WubiInputMethod extends InputMethodService
 
     /** "/" enters the "/xx" symbol quick-input mode, or commits a plain slash. */
     private void onSlash() {
-        flushPendingRefreshUi();   // v6.6.898: candidates may be one frame behind
+        flushPendingRefreshUi();
+        backslashPending = false;   // v6.6.898: candidates may be one frame behind
         if (panelEditActive()) { panelEditInsert("/"); return; }
         if (englishMode) { englishTyped = ""; commitText("/", true); return; }
         // v3.8.4: candidate 2 / 4 shortcuts swapped.
@@ -4723,6 +4760,8 @@ public class WubiInputMethod extends InputMethodService
     /** Long press on the delete key: clear the code (or the panel edit box). */
     private void clearComposing() {
         if (amountMode) resetAmountMode(false);
+        zhuyinMode = false;
+        backslashPending = false;
         if (panelEditActive()) {
             if (panelTargetIsWord && !composing.isEmpty()) {
                 composing = "";
@@ -4750,6 +4789,8 @@ public class WubiInputMethod extends InputMethodService
      */
     private void clearInputBar() {
         if (amountMode) resetAmountMode(false);
+        zhuyinMode = false;
+        backslashPending = false;
         if (englishMode && !englishTyped.isEmpty()) {
             InputConnection ic = getCurrentInputConnection();
             if (ic != null) ic.deleteSurroundingText(englishTyped.length(), 0);
@@ -4856,6 +4897,7 @@ public class WubiInputMethod extends InputMethodService
     }
 
     private void onBackspace() {
+        if (backslashPending) { backslashPending = false; return; }
         if (panelEditActive()) {
             if (panelTargetIsWord && !composing.isEmpty()) {
                 composing = composing.substring(0, composing.length() - 1);
@@ -4902,6 +4944,7 @@ public class WubiInputMethod extends InputMethodService
             return;
         }
         composing = composing.substring(0, composing.length() - 1);
+        if (zhuyinMode && composing.isEmpty()) zhuyinMode = false;
         highlighted = 0;
         scheduleRefreshUi();   // P0-1: coalesce backspace bursts
     }
@@ -5008,7 +5051,11 @@ public class WubiInputMethod extends InputMethodService
             updateStats();
             startStatsTicker();
         }
-        if (clearComposing) composing = "";
+        if (clearComposing) {
+            composing = "";
+            zhuyinMode = false;
+            backslashPending = false;
+        }
         highlighted = 0;
         groupStart = 0;
         noteCommittedForAi(text);
@@ -5070,6 +5117,8 @@ public class WubiInputMethod extends InputMethodService
     /** Switch off the eng scheme without touching already-committed text. */
     private void exitEnglishMode() {
         if (!englishMode && englishTyped.isEmpty()) return;
+        zhuyinMode = false;
+        backslashPending = false;
         englishMode = false;
         englishTyped = "";
         composing = "";
@@ -5080,6 +5129,8 @@ public class WubiInputMethod extends InputMethodService
     }
 
     private void togglePinyinMode() {
+        zhuyinMode = false;
+        backslashPending = false;
         pinyinMode = !pinyinMode;
         if (pinyinMode) {
             chineseMode = true;
@@ -5339,6 +5390,15 @@ public class WubiInputMethod extends InputMethodService
                     if (!codes.isEmpty()) c.comment = codes.get(0);
                 }
             }
+        } else if (zhuyinMode && chineseMode && !composing.isEmpty() && engine != null) {
+            // v6.6.902: `\` + wubi letters -> candidate list with tone-marked pinyin comments.
+            candidates = engine.candidates(composing);
+            String[] pys = ZhuyinPinyin.annotate(candidates);
+            for (int i = 0; i < candidates.size() && i < pys.length; i++) {
+                if (pys[i] != null && !pys[i].isEmpty()) {
+                    candidates.get(i).comment = pys[i];
+                }
+            }
         } else if (chineseMode && composing.startsWith("/")) {
             candidates = symbolCandidates(composing);
         } else if (engine != null && !composing.isEmpty() && chineseMode) {
@@ -5348,9 +5408,11 @@ public class WubiInputMethod extends InputMethodService
         }
         // v4.0.999: dictionary sentence candidate first (instant), then merge
         // any ready AI candidates from the shared on-device completer.
-        applySentenceCandidate();
-        applyAiCandidates();
-        applyPredictCandidates();
+        if (!zhuyinMode) {
+            applySentenceCandidate();
+            applyAiCandidates();
+            applyPredictCandidates();
+        }
         if (highlighted >= candidates.size()) highlighted = 0;
 
         // P4: pre-size the list (no realloc) and hash the content ONCE.
@@ -5399,7 +5461,7 @@ public class WubiInputMethod extends InputMethodService
             } else if (englishMode && !englishTyped.isEmpty()) {
                 grip = "英文 " + englishTyped;
             } else {
-                grip = hasCand ? (pinyinMode ? "拼音 "
+                grip = hasCand ? (zhuyinMode ? "以形查音 " : pinyinMode ? "拼音 "
                         : (sentenceMode ? "整句 " : "编码 ")) + composing : "";
             }
             if (!grip.equals(lastGripText == null ? "\u0000" : lastGripText)) {

@@ -4,8 +4,9 @@
 //! in Java; the fold scale, clamping, text-size formula and custom-font cache
 //! stamp are pure arithmetic and move here bit-for-bit.
 
-/// Fold cover scale (v4.0.115: 0.76) and full/unfolded scale.
-pub const COVER_SCALE: f32 = 0.76;
+/// Fold cover scale (v6.6.901: 0.72, keeps 28sp * 0.72 = 20.16sp below the
+/// 20.4sp CJK clip threshold) and full/unfolded scale.
+pub const COVER_SCALE: f32 = 0.72;
 pub const FULL_SCALE: f32 = 1.0;
 
 /// `CandidateStyle.displayScale` decision over live width dp and config dp.
@@ -52,9 +53,9 @@ mod tests {
 
     #[test]
     fn display_scale_cover_and_unfolded() {
-        assert_eq!(display_scale(360, 0), 0.76);
-        assert_eq!(display_scale(0, 412), 0.76);
-        assert_eq!(display_scale(360, 800), 0.76);
+        assert_eq!(display_scale(360, 0), 0.72);
+        assert_eq!(display_scale(0, 412), 0.72);
+        assert_eq!(display_scale(360, 800), 0.72);
         assert_eq!(display_scale(0, 0), 1.0);
         assert_eq!(display_scale(600, 600), 1.0);
         assert_eq!(display_scale(-1, -1), 1.0);
@@ -62,12 +63,12 @@ mod tests {
 
     #[test]
     fn text_size_clamps_and_floor() {
-        assert_eq!(text_size_sp(26, 0.76), 19.76);
-        assert_eq!(text_size_sp(26, 1.0), 26.0);
+        assert_eq!(text_size_sp(28, 0.72), 20.16);
+        assert_eq!(text_size_sp(28, 1.0), 28.0);
         assert_eq!(text_size_sp(9, 1.0), 14.0);
-        assert_eq!(text_size_sp(10, 0.76), 14.0);
+        assert_eq!(text_size_sp(10, 0.72), 14.0);
         assert_eq!(text_size_sp(34, 1.0), 34.0);
-        assert_eq!(text_size_sp(99, 0.76), 25.84);
+        assert!((text_size_sp(99, 0.72) - 24.48).abs() < 1e-4);
     }
 
     #[test]

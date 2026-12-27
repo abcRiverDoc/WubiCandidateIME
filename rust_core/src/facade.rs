@@ -1325,3 +1325,13 @@ pub fn ui_rime_code_like(s: &str) -> bool {
 pub fn ui_rime_has_non_ascii(s: &str) -> bool {
     crate::uiutil::rime_has_non_ascii(s)
 }
+
+/// v6.6.902: load `字\t带调拼音` (returns loaded char count).
+pub fn zhuyin_load(raw: &str) -> usize {
+    crate::zhuyin::load(raw)
+}
+
+/// v6.6.902: batch pinyin annotations for `\` guided 以形查音 candidates.
+pub fn zhuyin_annotate(words: &[String]) -> Vec<String> {
+    crate::zhuyin::annotate(words)
+}

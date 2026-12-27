@@ -174,17 +174,17 @@ public final class KeySkin {
     }
 
     /** v4.0.47: 候选条透明度（借鉴 Trime 的 style/layout/alpha），0..255。
-     *  v6.6.895: 默认全透（0）—— 用户要键盘背景直接透明，不再用灰色底板。 */
-    private static int sStripAlpha = 0x00;
+     *  v6.6.901: 默认 192（约 75% 冷白底）—— 全透时深色候选字在深色/复杂
+     *  应用背景上看不清；仍可在设置中选 0 恢复全透。 */
+    private static int sStripAlpha = 0xC0;
 
     public static void setStripAlpha(int alpha) {
         sStripAlpha = alpha < 0 ? 0 : (alpha > 255 ? 255 : alpha);
     }
 
     public static int candidateStripColor() {
-        // v6.6.895: 键盘背景全透明 —— 候选与编码直接落在宿主应用上，
-        // 去掉原本 75% 不透明的冷灰底板（"灰色显得候选不那么清晰"）。
-        // 设置里仍可手动选 96 / 160 / 192 / 255 恢复半透/实心底。
+        // v6.6.901: 候选条恢复 75% 不透明冷灰白底，托住深色候选字；
+        // 键盘托盘仍全透明，设置里可选 0 / 96 / 160 / 192 / 224 / 255。
         return (sStripAlpha << 24) | 0x00E9EFF5;
     }
 
@@ -193,12 +193,13 @@ public final class KeySkin {
         return 0xFFF2F6FA;
     }
 
-    /** v6.6.895: 候选 chip 也全透明，去掉灰底；选中项只用冷钢蓝细描边标识。 */
+    /** v6.6.901: 候选 chip 加淡冷白托底，深色字在任意宿主背景上都清晰；
+     *  选中项更亮并带冷钢蓝细描边。 */
     public static Drawable candChip(Context ctx, boolean highlighted) {
         float d = ctx.getResources().getDisplayMetrics().density;
         GradientDrawable g = new GradientDrawable();
         g.setCornerRadius(999f * d);
-        g.setColor(0x00000000);
+        g.setColor(highlighted ? 0xE6F2F8FF : 0xB3F2F6FA);
         if (highlighted) {
             g.setStroke(Math.max(1, Math.round(d)), 0xCC1D6FA5);
         }
