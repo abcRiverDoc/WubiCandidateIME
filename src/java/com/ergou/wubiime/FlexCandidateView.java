@@ -718,8 +718,11 @@ public class FlexCandidateView extends ViewGroup {
         // 多一个模糊批次，不新增对象；值不变时不重复调用。
         // v6.6.895: 键盘背景全透明 —— 深色候选字改极淡冷白 halo 托底，
         // 深色应用背景上提亮可读、浅色背景上不糊；半径收紧保证字形锐利。
-        float glowR = dp(hi ? 2 : 1);
-        int glowC = hi ? 0xE6F2F8 : 0xCCF2F8;
+        // v6.6.915: glow colour/radius pair lives in Rust (renderutil::cand_glow).
+        int[] glow = NativeCore.candGlow(hi);
+        int glowCd = (glow != null && glow.length >= 2) ? glow[0] : (hi ? 0xE6F2F8 : 0xCCF2F8);
+        float glowR = dp((glow != null && glow.length >= 2) ? glow[1] : (hi ? 2 : 1));
+        int glowC = glowCd;
         if (cell.glowColor != glowC || cell.glowRadius != glowR) {
             cell.glowColor = glowC;
             cell.glowRadius = glowR;
@@ -776,30 +779,33 @@ public class FlexCandidateView extends ViewGroup {
             cell.lastBadge = badgeText;
             b.setText(badgeText);
         }
-        float bpx = (badgeDim ? 10 : 11) * st.scaledDensity;
+        // v6.6.915: the three-state badge palette + font size lives in Rust
+        // (renderutil::badge_style via NativeCore.candBadgeStyle).
+        int bKey = badgeDim ? 2 : (hi ? 1 : 0);
+        int[] badge = NativeCore.candBadgeStyle(bKey);
+        int badgeSize = (badge != null && badge.length >= 3) ? badge[2]
+                : (badgeDim ? 10 : 11);
+        int badgeBg = (badge != null && badge.length >= 3) ? badge[0]
+                : (badgeDim ? 0xFF2A3240 : (hi ? 0xFF3A72C8 : 0xFF244B86));
+        int badgeFg = (badge != null && badge.length >= 3) ? badge[1]
+                : (badgeDim ? 0xFF8A94A3 : (hi ? 0xFFE8F0FF : 0xFFC8D8EE));
+        float bpx = badgeSize * st.scaledDensity;
         if (cell.badgePx != bpx) {
             cell.badgePx = bpx;
-            b.setTextSize(badgeDim ? 10 : 11);
+            b.setTextSize(badgeSize);
         }
         // v4.0.24: 角标三态背景同样池化在 cell 内，高亮移动不再 new。
-        int bKey = badgeDim ? 2 : (hi ? 1 : 0);
         if (cell.badgeKey != bKey) {
             cell.badgeKey = bKey;
             if (cell.badgeBgs == null) cell.badgeBgs = new Drawable[3];
             if (cell.badgeBgs[bKey] == null) {
                 GradientDrawable g = new GradientDrawable();
                 g.setCornerRadius(dp(4));
-                if (badgeDim) {
-                    g.setColor(0xFF2A3240);
-                } else if (hi) {
-                    g.setColor(0xFF3A72C8);
-                } else {
-                    g.setColor(0xFF244B86);
-                }
+                g.setColor(badgeBg);
                 cell.badgeBgs[bKey] = g;
             }
-            // v4.0.31: 角标文字也不再用纯白，改浅蓝灰。
-            b.setTextColor(badgeDim ? 0xFF8A94A3 : (hi ? 0xFFE8F0FF : 0xFFC8D8EE));
+            // v4.0.31: 角标文字也不再用纯白，改浅蓝灰（配色来自 Rust）。
+            b.setTextColor(badgeFg);
             b.setBackground(cell.badgeBgs[bKey]);
         }
         if (b.getVisibility() != VISIBLE) b.setVisibility(VISIBLE);

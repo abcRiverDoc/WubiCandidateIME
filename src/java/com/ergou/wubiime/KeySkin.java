@@ -351,12 +351,25 @@ public final class KeySkin {
     private static Drawable skeuoStack(int radius, int e, int shadowA, int lightA,
                                        int base, float faceFactor, boolean function,
                                        float density) {
-        GradientDrawable shadow = rounded(radius,
-                Color.argb(Math.max(0, Math.min(255, shadowA)), 0x12, 0x1B, 0x26));
-        GradientDrawable light = rounded(radius,
-                Color.argb(Math.max(0, Math.min(255, lightA)), 0xDB, 0xE2, 0xE9));
-        int top = manipulate(base, 1.10f * faceFactor);
-        int bottom = manipulate(base, (function ? 0.80f : 0.84f) * faceFactor);
+        // v6.6.915: the stack's colour maths (shadow/light/stroke/face pair)
+        // and layer insets live in Rust (renderutil::skuo_stack_*).
+        int[] colors = NativeCore.skuoStackColors(shadowA, lightA, base,
+                faceFactor, function);
+        int shadowC = (colors != null && colors.length >= 4) ? colors[0]
+                : Color.argb(Math.max(0, Math.min(255, shadowA)), 0x12, 0x1B, 0x26);
+        int lightC = (colors != null && colors.length >= 4) ? colors[1]
+                : Color.argb(Math.max(0, Math.min(255, lightA)), 0xDB, 0xE2, 0xE9);
+        int top = (colors != null && colors.length >= 4) ? colors[2]
+                : manipulate(base, 1.10f * faceFactor);
+        int bottom = (colors != null && colors.length >= 4) ? colors[3]
+                : manipulate(base, (function ? 0.80f : 0.84f) * faceFactor);
+        int[] pairo = NativeCore.skuoFacePair(base, faceFactor, function);
+        if (pairo != null && pairo.length >= 2) {
+            top = pairo[0];
+            bottom = pairo[1];
+        }
+        GradientDrawable shadow = rounded(radius, shadowC);
+        GradientDrawable light = rounded(radius, lightC);
         GradientDrawable face = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM, new int[]{top, bottom});
         face.setCornerRadius(Math.max(1, radius - 1));
@@ -369,12 +382,16 @@ public final class KeySkin {
                           Color.argb(0, 0xDB, 0xE2, 0xE9)});
         sheen.setCornerRadius(Math.max(1, radius - 1));
         LayerDrawable ld = new LayerDrawable(new Drawable[]{shadow, light, face, sheen});
-        ld.setLayerInset(0, e, e, 0, 0);
-        ld.setLayerInset(1, 0, 0, e, e);
-        int half = Math.max(1, e / 2);
-        ld.setLayerInset(2, half, half, half, half);
-        ld.setLayerInset(3, half + 1, half + 1, half + 1,
-                Math.max(half + 1, (int) (e * 1.2f)));
+        int[] ins = NativeCore.skuoStackInsets(e);
+        if (ins == null || ins.length < 5) {
+            int half0 = Math.max(1, e / 2);
+            ins = new int[]{e, e, half0, Math.max(0, half0 + 1),
+                    Math.max(half0 + 1, (int) (e * 1.2f))};
+        }
+        ld.setLayerInset(0, ins[0], ins[0], 0, 0);
+        ld.setLayerInset(1, 0, 0, ins[1], ins[1]);
+        ld.setLayerInset(2, ins[2], ins[2], ins[2], ins[2]);
+        ld.setLayerInset(3, ins[3], ins[3], ins[3], ins[4]);
         return ld;
     }
 

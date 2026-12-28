@@ -2587,6 +2587,77 @@ mod bridge {
         .unwrap_or(0)
     }
 
+    /// v6.6.915: `FlexCandidateView.applyCell` badge style (bg, fg, sizeSp).
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeCandBadgeStyle<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        state: jint,
+    ) -> jintArray {
+        let vals = guarded(|| crate::facade::cand_badge_style(state as i32), vec![0, 0, 11]);
+        to_int_array(&mut env, &vals)
+    }
+
+    /// v6.6.915: `FlexCandidateView.applyCell` glow (color, radiusDp).
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeCandGlow<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        highlighted: jboolean,
+    ) -> jintArray {
+        let vals = guarded(
+            || crate::facade::cand_glow(highlighted != JNI_FALSE),
+            vec![0xCCF2F8, 1],
+        );
+        to_int_array(&mut env, &vals)
+    }
+
+    /// v6.6.915: `KeySkin.skeuoStack` face colours (top, bottom).
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeSkuoFacePair<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        base: jint,
+        face_factor: jfloat,
+        function: jboolean,
+    ) -> jintArray {
+        let vals = guarded(
+            || crate::facade::skuo_face_pair(base, face_factor, function != JNI_FALSE),
+            vec![base, base],
+        );
+        to_int_array(&mut env, &vals)
+    }
+
+    /// v6.6.915: `KeySkin.skeuoStack` layer insets (shadow, light, face, sheenTop, sheenBottom).
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeSkuoStackInsets<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        e: jint,
+    ) -> jintArray {
+        let vals = guarded(|| crate::facade::skuo_stack_insets(e), vec![0, 0, 1, 2, 2]);
+        to_int_array(&mut env, &vals)
+    }
+
+    /// v6.6.915: `KeySkin.skeuoStack` layer colours (shadow, light, stroke, sheen).
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeSkuoStackColors<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        shadow_a: jint,
+        light_a: jint,
+        base: jint,
+        face_factor: jfloat,
+        function: jboolean,
+    ) -> jintArray {
+        let vals = guarded(
+            || crate::facade::skuo_stack_colors(
+                shadow_a, light_a, base, face_factor, function != JNI_FALSE),
+            vec![0, 0, base, 0],
+        );
+        to_int_array(&mut env, &vals)
+    }
+
     /// v6.6.913: `KeySkin.gradientColorAt` — fixed 10-slot memo colour lookup.
     #[no_mangle]
     pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeKeySkinGradientColor<'local>(

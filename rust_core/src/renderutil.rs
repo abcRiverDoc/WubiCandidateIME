@@ -312,3 +312,89 @@ mod tests {
         );
     }
 }
+
+/// v6.6.915: `FlexCandidateView.applyCell` badge palette — state index
+/// (0 normal, 1 highlighted, 2 dim) -> (chip background ARGB, text ARGB),
+/// plus the badge font size (sp) for that state.
+pub fn badge_style(state: i32) -> (i32, i32, i32) {
+    match state {
+        2 => (0xFF2A3240u32 as i32, 0xFF8A94A3u32 as i32, 10),
+        1 => (0xFF3A72C8u32 as i32, 0xFFE8F0FFu32 as i32, 11),
+        _ => (0xFF244B86u32 as i32, 0xFFC8D8EEu32 as i32, 11),
+    }
+}
+
+/// v6.6.915: `FlexCandidateView.applyCell` glow — (color, radiusDp) pair for
+/// the candidate text halo (highlighted = brighter + 2dp, else 1dp).
+pub fn cand_glow(highlighted: bool) -> (i32, i32) {
+    if highlighted { (0xE6F2F8u32 as i32, 2) } else { (0xCCF2F8u32 as i32, 1) }
+}
+
+/// v6.6.915: `KeySkin.skeuoStack` — the face cap colours: top = base lifted
+/// 1.10*faceFactor, bottom = base darkened 0.80 (function) / 0.84 * faceFactor.
+/// `base` is the skeuo base ARGB; returns (top, bottom).
+pub fn skuo_face_pair(base: i32, face_factor: f32, function: bool) -> (i32, i32) {
+    let top_f = 1.10f32 * face_factor;
+    let bot_f = (if function { 0.80f32 } else { 0.84f32 }) * face_factor;
+    (
+        crate::keyskin::manipulate(base, top_f),
+        crate::keyskin::manipulate(base, bot_f),
+    )
+}
+
+/// v6.6.915: `KeySkin.skeuoStack` — element geometry for one key cap:
+/// [shadowInset, lightInset, faceInset, sheenTop, sheenBottom] from the
+/// elevation `e` (px). All values are px insets in layer order.
+pub fn skuo_stack_insets(e: i32) -> [i32; 5] {
+    let half = (e / 2).max(1);
+    let sheen_bottom = ((e as f32) * 1.2f32) as i32;
+    [e, e, half, half + 1, (half + 1).max(sheen_bottom)]
+}
+
+/// v6.6.915: `KeySkin.skeuoStack` — the four layer colours: shadow, light,
+/// face stroke and sheen top, derived from (shadowA, lightA, base, e, density).
+pub fn skuo_stack_colors(shadow_a: i32, light_a: i32, base: i32,
+                         face_factor: f32, function: bool) -> (i32, i32, i32, i32) {
+    let sh = shadow_a.clamp(0, 255);
+    let li = light_a.clamp(0, 255);
+    let (top, _bottom) = skuo_face_pair(base, face_factor, function);
+    (
+        argb(sh, 0x12, 0x1B, 0x26),
+        argb(li, 0xDB, 0xE2, 0xE9),
+        top,
+        argb(140, 0xDB, 0xE2, 0xE9),
+    )
+}
+
+#[cfg(test)]
+mod badge_skuo_tests {
+    use super::*;
+
+    #[test]
+    fn badge_style_states() {
+        assert_eq!(badge_style(0), (0xFF244B86u32 as i32, 0xFFC8D8EEu32 as i32, 11));
+        assert_eq!(badge_style(1), (0xFF3A72C8u32 as i32, 0xFFE8F0FFu32 as i32, 11));
+        assert_eq!(badge_style(2), (0xFF2A3240u32 as i32, 0xFF8A94A3u32 as i32, 10));
+        assert_eq!(cand_glow(true), (0xE6F2F8u32 as i32, 2));
+        assert_eq!(cand_glow(false), (0xCCF2F8u32 as i32, 1));
+    }
+
+    #[test]
+    fn skuo_stack_math() {
+        assert_eq!(skuo_stack_insets(0), [0, 0, 1, 2, 2]);
+        assert_eq!(skuo_stack_insets(4), [4, 4, 2, 3, 4]);
+        assert_eq!(skuo_stack_insets(20), [20, 20, 10, 11, 24]);
+        let (sh, li, stroke, sheen) = skuo_stack_colors(64, 36, 0xFFCFD9E2u32 as i32, 1.0, false);
+        assert_eq!(sh, argb(64, 0x12, 0x1B, 0x26));
+        assert_eq!(li, argb(36, 0xDB, 0xE2, 0xE9));
+        assert_eq!(sheen, argb(140, 0xDB, 0xE2, 0xE9));
+        assert_eq!(stroke, crate::keyskin::manipulate(0xFFCFD9E2u32 as i32, 1.10));
+        // function cap darkens the bottom more
+        let (t1, b1) = skuo_face_pair(0xFFCFD9E2u32 as i32, 1.0, false);
+        let (t2, b2) = skuo_face_pair(0xFFCFD9E2u32 as i32, 1.0, true);
+        assert_eq!(t1, t2);
+        assert_ne!(b1, b2);
+        assert_eq!(b1, crate::keyskin::manipulate(0xFFCFD9E2u32 as i32, 0.84));
+        assert_eq!(b2, crate::keyskin::manipulate(0xFFCFD9E2u32 as i32, 0.80));
+    }
+}

@@ -942,6 +942,39 @@ public final class NativeCore {
     }
 
     // ---- v4.1.20: KeySkin colour maths -----------------------------------
+    /** v6.6.915: `FlexCandidateView.applyCell` badge style (bg, fg, sizeSp). */
+    public static int[] candBadgeStyle(int state) {
+        if (!ensureLoaded()) return null;
+        try { return nativeCandBadgeStyle(state); } catch (Throwable ignored) { return null; }
+    }
+
+    /** v6.6.915: `FlexCandidateView.applyCell` glow (color, radiusDp). */
+    public static int[] candGlow(boolean highlighted) {
+        if (!ensureLoaded()) return null;
+        try { return nativeCandGlow(highlighted); } catch (Throwable ignored) { return null; }
+    }
+
+    /** v6.6.915: `KeySkin.skeuoStack` face colours (top, bottom). */
+    public static int[] skuoFacePair(int base, float faceFactor, boolean function) {
+        if (!ensureLoaded()) return null;
+        try { return nativeSkuoFacePair(base, faceFactor, function); } catch (Throwable ignored) { return null; }
+    }
+
+    /** v6.6.915: `KeySkin.skeuoStack` layer insets (5 ints). */
+    public static int[] skuoStackInsets(int e) {
+        if (!ensureLoaded()) return null;
+        try { return nativeSkuoStackInsets(e); } catch (Throwable ignored) { return null; }
+    }
+
+    /** v6.6.915: `KeySkin.skeuoStack` layer colours (shadow, light, stroke, sheen). */
+    public static int[] skuoStackColors(int shadowA, int lightA, int base,
+                                       float faceFactor, boolean function) {
+        if (!ensureLoaded()) return null;
+        try {
+            return nativeSkuoStackColors(shadowA, lightA, base, faceFactor, function);
+        } catch (Throwable ignored) { return null; }
+    }
+
     /** v6.6.913: `KeySkin.gradientColorAt` — fixed 10-slot memo lookup in Rust. */
     public static int keySkinGradientColor(int theme, int level, float position) {
         try {
@@ -1232,6 +1265,12 @@ public final class NativeCore {
     private static native float nativeGlyphFitBaseline(float centreY, float ascent, float descent);
     private static native int nativeKeySkinKeyGlyph(int theme, float position, int level);
     private static native int nativeKeySkinGradientColor(int theme, int level, float position);
+    private static native int[] nativeCandBadgeStyle(int state);
+    private static native int[] nativeCandGlow(boolean highlighted);
+    private static native int[] nativeSkuoFacePair(int base, float faceFactor, boolean function);
+    private static native int[] nativeSkuoStackInsets(int e);
+    private static native int[] nativeSkuoStackColors(int shadowA, int lightA, int base,
+            float faceFactor, boolean function);
     private static native int nativeKeySkinCandidateGlyph(int theme, float position, int level);
     private static native int[] nativeKeySkinGradientRamp(int theme, float position, int level);
     private static native int nativeKeySkinManipulate(int color, float factor);

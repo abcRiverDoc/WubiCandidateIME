@@ -766,6 +766,37 @@ pub fn keyskin_gradient_color(theme: i32, level: i32, position: f32) -> i32 {
     g.color(theme, level, position)
 }
 
+/// v6.6.915: `FlexCandidateView.applyCell` badge style — [bg, fg, sizeSp].
+pub fn cand_badge_style(state: i32) -> Vec<i32> {
+    let (bg, fg, size) = crate::renderutil::badge_style(state);
+    vec![bg, fg, size]
+}
+
+/// v6.6.915: `FlexCandidateView.applyCell` glow — [color, radiusDp].
+pub fn cand_glow(highlighted: bool) -> Vec<i32> {
+    let (c, r) = crate::renderutil::cand_glow(highlighted);
+    vec![c, r]
+}
+
+/// v6.6.915: `KeySkin.skeuoStack` face colours — [top, bottom].
+pub fn skuo_face_pair(base: i32, face_factor: f32, function: bool) -> Vec<i32> {
+    let (t, b) = crate::renderutil::skuo_face_pair(base, face_factor, function);
+    vec![t, b]
+}
+
+/// v6.6.915: `KeySkin.skeuoStack` layer insets — 5 ints.
+pub fn skuo_stack_insets(e: i32) -> Vec<i32> {
+    crate::renderutil::skuo_stack_insets(e).to_vec()
+}
+
+/// v6.6.915: `KeySkin.skeuoStack` layer colours — [shadow, light, stroke, sheen].
+pub fn skuo_stack_colors(shadow_a: i32, light_a: i32, base: i32,
+                         face_factor: f32, function: bool) -> Vec<i32> {
+    let (a, b, c, d) = crate::renderutil::skuo_stack_colors(
+        shadow_a, light_a, base, face_factor, function);
+    vec![a, b, c, d]
+}
+
 pub fn keyskin_key_glyph(theme: i32, position: f32, level: i32) -> Option<i32> {
     Some(crate::keyskin::key_glyph_color(theme, position, level))
 }
