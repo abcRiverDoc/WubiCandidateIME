@@ -230,14 +230,27 @@ public final class NativeCore {
             // A device-rebuilt index legitimately differs in size from the
             // shipped asset. Never overwrite it with the stale shipped copy.
             if (!rebuilt) {
+                // v6.6.916: an update package omits unchanged heavy assets.
+                // `len` stays -1 when the asset is absent -> keep the staged
+                // copy if present; only a fresh device needs the APK bytes.
                 long len = -1L;
-                InputStream probe = ctx.getAssets().open(ASSET);
                 try {
-                    len = probe.available();
-                } finally {
-                    probe.close();
+                    InputStream probe = ctx.getAssets().open(ASSET);
+                    try {
+                        len = probe.available();
+                    } finally {
+                        probe.close();
+                    }
+                } catch (java.io.IOException missingInApk) {
+                    if (!out.isFile()) {
+                        // Fresh device with an update-only APK: nothing staged
+                        // and nothing bundled. Fall through with out missing;
+                        // nativeOpen() will fail and the caller degrades to
+                        // the SQLite path with a clear state.
+                        len = -2L;
+                    }
                 }
-                if (!out.isFile() || (len > 0 && out.length() != len)) {
+                if (len >= 0 && (!out.isFile() || (len > 0 && out.length() != len))) {
                     copyAsset(ctx, ASSET, out);
                 }
             } else if (!out.isFile()) {
@@ -270,14 +283,19 @@ public final class NativeCore {
             try {
                 File pfx = new File(ctx.getFilesDir(), PREFIX_ASSET);
                 if (!rebuilt) {
+                    // v6.6.916: absent prefix asset in an update package ->
+                    // keep the device copy; never throw (prefix is optional).
                     long plen = -1L;
-                    InputStream pp = ctx.getAssets().open(PREFIX_ASSET);
                     try {
-                        plen = pp.available();
-                    } finally {
-                        pp.close();
+                        InputStream pp = ctx.getAssets().open(PREFIX_ASSET);
+                        try {
+                            plen = pp.available();
+                        } finally {
+                            pp.close();
+                        }
+                    } catch (java.io.IOException missingInApk) {
                     }
-                    if (!pfx.isFile() || (plen > 0 && pfx.length() != plen)) {
+                    if (plen >= 0 && (!pfx.isFile() || (plen > 0 && pfx.length() != plen))) {
                         copyAsset(ctx, PREFIX_ASSET, pfx);
                     }
                 }

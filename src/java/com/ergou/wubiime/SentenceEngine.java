@@ -26,7 +26,22 @@ public final class SentenceEngine {
         if (failed) return null;
         loading = true;
         try {
-            InputStream in = ctx.getApplicationContext().getAssets().open(ASSET);
+            // v6.6.916: update packages omit unchanged wubi_sentence.bin.
+            // Fall back to the staged copy at filesDir/wubi_sentence.bin.
+            InputStream in = null;
+            try {
+                in = ctx.getApplicationContext().getAssets().open(ASSET);
+            } catch (java.io.IOException missingInApk) {
+                java.io.File staged = new java.io.File(
+                        ctx.getApplicationContext().getFilesDir(), ASSET);
+                if (staged.isFile() && staged.length() > 0) {
+                    in = new java.io.FileInputStream(staged);
+                }
+            }
+            if (in == null) {
+                failed = true;
+                return null;
+            }
             SentenceCore core = SentenceCore.load(in);
             in.close();
             shared = core;

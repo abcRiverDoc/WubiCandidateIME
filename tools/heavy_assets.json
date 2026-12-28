@@ -1,0 +1,95 @@
+{
+  "comment": "Heavy runtime assets: first-install package ships them; later overwrite installs reuse the device copy unless sha256 changes.",
+  "assets": [
+    {
+      "name": "assets/dicts/极点汉语词典.db",
+      "bytes": 7853056,
+      "sha256": "6af94afb8f3501231e485dccff9d4f9dadacc356645be1ebe7aa5ae249194cf8"
+    },
+    {
+      "name": "assets/dicts/国标汉语.db",
+      "bytes": 2290688,
+      "sha256": "bce18e45ec809514fd61f1bcdefec137974437a10394437e0181d5efcd1e4282"
+    },
+    {
+      "name": "assets/dicts/牛津汉英.db",
+      "bytes": 8548352,
+      "sha256": "2992667d881675d62a1bab59467e56e6203809727013083c2bbd6eb0b40d20d5"
+    },
+    {
+      "name": "assets/dicts/牛津英汉.db",
+      "bytes": 16415744,
+      "sha256": "80fe6aeb120edee175bb8cecd63a1a053203773b30659fe9c3114533ecb943f5"
+    },
+    {
+      "name": "assets/dicts/高级汉语.db",
+      "bytes": 16475136,
+      "sha256": "ec9e024a15b726d94b6b93dbfa9904bc1ddf4133c553614eafef6166bff1c2a0"
+    },
+    {
+      "name": "assets/dicts/简单英汉词典.db",
+      "bytes": 16834560,
+      "sha256": "7400333947001497665c0757d46e1730c7ef35683b99ecc490f31fee6b208b60"
+    },
+    {
+      "name": "assets/dicts/21世纪英汉汉英双向词典.mdx.db",
+      "bytes": 36024320,
+      "sha256": "c1a5204cc03d1cba2f05ba707771d91dbeb730484d0bc81cde94d23b98a71294"
+    },
+    {
+      "name": "assets/dicts/21世纪大英汉词典.mdx.db",
+      "bytes": 122970112,
+      "sha256": "2fdfe0dba9da160c2adcd2f4d22bbe941ec309b06703aa04e41c2371fd928ce9"
+    },
+    {
+      "name": "assets/asr/encoder.int8.onnx",
+      "bytes": 165462184,
+      "sha256": "81a70226a8934e6ed92aa1d4fc486b428b5398e2f2619ed4897b7294cab90e9a"
+    },
+    {
+      "name": "assets/asr/decoder.int8.onnx",
+      "bytes": 71664561,
+      "sha256": "f3cca9f77bb9d93c8fcbfb63ae617b6b1ee96818df3aa3b151c40658fe38594f"
+    },
+    {
+      "name": "assets/asr/tokens.txt",
+      "bytes": 75756,
+      "sha256": "59aba8873a2ed1e122c25fee421e25f283b63290efbde85c1f01a853d83cb6e6"
+    },
+    {
+      "name": "assets/asr/hr/lexicon.txt",
+      "bytes": 1366297,
+      "sha256": "978900e511bc481b8630cb6e4a573c12566fa092c366d5396e2c3823dec9dcb9"
+    },
+    {
+      "name": "assets/asr/hr/replace.fst",
+      "bytes": 18798138,
+      "sha256": "c1dab55c6fc4071c4331bf6bd162b1032bf27a10df1841d9f075110e959bb20b"
+    },
+    {
+      "name": "assets/wubi98.db",
+      "bytes": 22130688,
+      "sha256": "58abfa5059e1966728109667faf9539f9964f6d3f87f39c193aa56ad7f30367b"
+    },
+    {
+      "name": "assets/wubi_index.bin",
+      "bytes": 12169710,
+      "sha256": "576e3937bea65c80629bc2f960afec6513ad03190d45ab8fda9a1c01f268f288"
+    },
+    {
+      "name": "assets/wubi_prefix.bin",
+      "bytes": 1756220,
+      "sha256": "d40f7997b31cfc5cc508a4543713d03cc00fef0601f9339e158a57151dcc9d90"
+    },
+    {
+      "name": "assets/wubi_sentence.bin",
+      "bytes": 9975809,
+      "sha256": "f07b0b9cf8e0b63703e84fb53d9716158ed4dadb5412e243fbb30c0f773b0a84"
+    },
+    {
+      "name": "assets/split.db",
+      "bytes": 6721536,
+      "sha256": "8472cb7a95a63f8e8f56f538c6cd1d36ff1fb4bc0f8fd7d85055b85949066df8"
+    }
+  ]
+}

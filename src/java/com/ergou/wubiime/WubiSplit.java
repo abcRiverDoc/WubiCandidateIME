@@ -57,7 +57,13 @@ public class WubiSplit {
     public static WubiSplit open(Context ctx) throws IOException {
         File out = new File(ctx.getFilesDir(), LOCAL_DB);
         if (!out.exists() || out.length() < 1024 * 1024) {
-            copyAsset(ctx, ASSET_DB, out);
+            // v6.6.916: update packages omit unchanged heavy assets; the
+            // staged copy is authoritative. Missing + absent -> clear error.
+            try {
+                copyAsset(ctx, ASSET_DB, out);
+            } catch (IOException missingInApk) {
+                throw new IOException("拆分表缺失：请安装完整包（split.db）", missingInApk);
+            }
         }
         SQLiteDatabase d = SQLiteDatabase.openDatabase(
                 out.getPath(), null, SQLiteDatabase.OPEN_READONLY);

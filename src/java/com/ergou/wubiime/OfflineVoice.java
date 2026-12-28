@@ -69,6 +69,91 @@ public final class OfflineVoice {
 
     public OfflineVoice(Context context) {
         this.context = context;
+        // v6.6.916: first-install packages stage the ASR model once on a
+        // background daemon; overwrite installs skip (staged copy exists).
+        if (AssetTier.isFirstInstallPackage(context)) {
+            Thread t = new Thread(new Runnable() {
+                public void run() {
+                    try { stageAssets(OfflineVoice.this.context); } catch (Throwable ignored) {}
+                }
+            }, "asr-stage");
+            t.setDaemon(true);
+            t.start();
+        }
+    }
+
+    /**
+     * v6.6.916: first-install packages stage the ASR model files into
+     * filesDir/asr once; update packages omit unchanged bytes, so the
+     * recognizer reads the staged copies via {@link #stageDir}.
+     * Returns the directory holding encoder/decoder/tokens (or null when
+     * nothing is available yet).
+     */
+    public static java.io.File stageAssets(Context ctx) {
+        java.io.File dir = new java.io.File(ctx.getFilesDir(), "asr");
+        java.io.File hr = new java.io.File(dir, "hr");
+        if (dir.isDirectory() && hr.isDirectory()
+                && new java.io.File(dir, "tokens.txt").isFile()
+                && new java.io.File(dir, "encoder.int8.onnx").isFile()) {
+            return dir;
+        }
+        String[] names = {"encoder.int8.onnx", "decoder.int8.onnx",
+                "tokens.txt", "hr/lexicon.txt", "hr/replace.fst"};
+        if (!AssetTier.isFirstInstallPackage(ctx)) return null;
+        if (!dir.isDirectory() && !dir.mkdirs()) return null;
+        if (!hr.isDirectory() && !hr.mkdirs()) return null;
+        for (String rel : names) {
+            java.io.File dest = new java.io.File(dir, rel);
+            if (dest.isFile() && dest.length() > 0) continue;
+            java.io.File parent = dest.getParentFile();
+            if (parent != null && !parent.isDirectory() && !parent.mkdirs()) continue;
+            java.io.File tmp = new java.io.File(parent, dest.getName() + ".tmp");
+            java.io.InputStream in = null;
+            java.io.OutputStream os = null;
+            try {
+                in = ctx.getAssets().open("asr/" + rel);
+                os = new java.io.FileOutputStream(tmp);
+                byte[] buf = new byte[64 * 1024];
+                int n;
+                while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                os.flush();
+            } catch (Throwable ignored) {
+            } finally {
+                if (in != null) try { in.close(); } catch (Throwable ignored) {}
+                if (os != null) try { os.close(); } catch (Throwable ignored) {}
+            }
+            if (tmp.isFile() && tmp.length() > 0) {
+                if (!tmp.renameTo(dest)) {
+                    if (!(dest.exists() && dest.delete() && tmp.renameTo(dest))) {
+                        tmp.delete();
+                    }
+                }
+            }
+        }
+        return dir;
+    }
+
+    /**
+     * v6.6.916: absolute path of a staged ASR file when present, else the
+     * APK-relative asset path sherpa-onnx expects ("asr/<rel>").
+     */
+    private String resolveAsr(String rel, String assetRel) {
+        java.io.File staged = new java.io.File(
+                new java.io.File(context.getFilesDir(), "asr"), rel);
+        if (staged.isFile() && staged.length() > 0) {
+            return staged.getAbsolutePath();
+        }
+        return assetRel;
+    }
+
+    /** Read one ASR asset: filesDir/asr copy first, APK assets as fallback. */
+    private java.io.InputStream openAsset(String rel) throws java.io.IOException {
+        java.io.File staged = new java.io.File(
+                new java.io.File(context.getFilesDir(), "asr"), rel);
+        if (staged.isFile() && staged.length() > 0) {
+            return new java.io.FileInputStream(staged);
+        }
+        return context.getAssets().open("asr/" + rel);
     }
 
     /** Cheap pre-check used to give an immediate, visible reason on unsupported devices. */
@@ -214,24 +299,42 @@ public final class OfflineVoice {
                 feat.setSampleRate(SAMPLE_RATE);
                 feat.setFeatureDim(80);
 
+                // v6.6.916: prefer the staged copies (first-install package
+                // extracts them; update packages omit unchanged ASR bytes).
+                String enc = resolveAsr("encoder.int8.onnx", ENCODER);
+                String dec = resolveAsr("decoder.int8.onnx", DECODER);
+                String tok = resolveAsr("tokens.txt", TOKENS);
+                String lex = resolveAsr("hr/lexicon.txt", HR_LEXICON);
+                String fst = resolveAsr("hr/replace.fst", HR_RULE_FSTS);
                 OnlineParaformerModelConfig paraformer = new OnlineParaformerModelConfig();
-                paraformer.setEncoder(ENCODER);
-                paraformer.setDecoder(DECODER);
+                paraformer.setEncoder(enc);
+                paraformer.setDecoder(dec);
 
                 OnlineModelConfig model = new OnlineModelConfig();
                 model.setParaformer(paraformer);
-                model.setTokens(TOKENS);
+                model.setTokens(tok);
                 model.setNumThreads(2);
 
                 HomophoneReplacerConfig hr = new HomophoneReplacerConfig();
-                hr.setLexicon(HR_LEXICON);
-                hr.setRuleFsts(HR_RULE_FSTS);
+                hr.setLexicon(lex);
+                hr.setRuleFsts(fst);
 
                 OnlineRecognizerConfig config = new OnlineRecognizerConfig();
                 config.setFeatConfig(feat);
                 config.setModelConfig(model);
                 config.setHr(hr);
                 config.setEnableEndpoint(true);
+                // v6.6.916: the ASR model only ships in the first-install
+                // package. An update package that omits it (unchanged) would
+                // fail inside the native loader on Assets; detect the missing
+                // asset and give an honest message instead.
+                try {
+                    java.io.InputStream probe = openAsset("encoder.int8.onnx");
+                    probe.close();
+                } catch (Throwable missing) {
+                    throw new IllegalStateException(
+                            "语音模型缺失：更新包未包含未改动的语音文件，请安装完整包");
+                }
                 recognizer = new OnlineRecognizer(context.getAssets(), config);
             }
             stream = recognizer.createStream("");

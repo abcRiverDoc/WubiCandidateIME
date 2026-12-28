@@ -149,10 +149,26 @@ def main():
                            if n.startswith("assets/rime/"))
         shipped_dicts = set(os.path.basename(n) for n in names
                             if n.startswith("assets/dicts/"))
+        # v6.6.916: update packages omit unchanged heavy assets (dicts that
+        # match tools/heavy_assets.json). Those are expected to be absent.
+        heavy_omitted = set()
+        try:
+            lock = json.load(open(os.path.join(ROOT, "tools", "heavy_assets.json"),
+                                  encoding="utf-8"))
+            omitted = [a["name"] for a in lock.get("assets", [])
+                       if a["name"].startswith("assets/dicts/")]
+            if "assets/heavy_updates.json" in [n.replace("\\", "/") for n in names]:
+                heavy_omitted = set(n.split("/")[-1] for n in omitted)
+        except Exception:
+            pass
+        if heavy_omitted:
+            print("  NOTE  update package: %d unchanged heavy dicts omitted" %
+                  len(heavy_omitted))
+        expected_dicts = dicts - heavy_omitted
         extra_r = shipped_rime - rime
         missing_r = rime - shipped_rime
-        extra_d = shipped_dicts - dicts
-        missing_d = dicts - shipped_dicts
+        extra_d = shipped_dicts - expected_dicts
+        missing_d = expected_dicts - shipped_dicts
         ok(not extra_r, "no extra rime files shipped (%s)" % sorted(extra_r))
         ok(not missing_r, "no rime file missing (%s)" % sorted(missing_r))
         ok(not extra_d, "no extra dict files shipped (%s)" % sorted(extra_d))

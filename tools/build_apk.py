@@ -102,7 +102,7 @@ class Tools(object):
         self.env = env
 
 
-def build(root, out_apk, ai_mode="auto"):
+def build(root, out_apk, ai_mode="auto", heavy_mode="update"):
     # Project rule 2026-12-01 (permanent): BEFORE anything else, verify the
     # Rust toolchain is the newest stable and librime / MiniIME / rime.toy
     # upstreams have been assessed / migrated. A stale Rust or an unassessed
@@ -159,6 +159,19 @@ def build(root, out_apk, ai_mode="auto"):
         raise RuntimeError("missing assets/wubi98.db (run tools/make_dict.py first)")
     if not os.path.isdir(os.path.join(asset_dir, "rime")):
         raise RuntimeError("missing assets/rime (run tools/prepare_assets.py first)")
+
+    # v6.6.916: heavy-asset tiering. Dictionaries / offline ASR model / Wubi
+    # core tables only ship in the FIRST-INSTALL package. Later overwrite
+    # builds omit every heavy asset whose sha256 is unchanged from the last
+    # first-install package, so update APKs stay small; the device reuses its
+    # staged copies. heavy_mode: "first" | "update".
+    HEAVY_LOCK_PATH = os.path.join(root, "tools", "heavy_assets.json")
+    HEAVY_LOCK = {}
+    if os.path.isfile(HEAVY_LOCK_PATH):
+        with open(HEAVY_LOCK_PATH, "r", encoding="utf-8") as hf:
+            HEAVY_LOCK = {a["name"]: a for a in
+                          json.load(hf).get("assets", [])}
+    heavy_first = (heavy_mode == "first")
 
     # Hard gate (project rule 2026-11-30): the shipped dictionary is read-only.
     # Any accidental change to wubi98.db / wubi_index.bin / wubi_prefix.bin
@@ -961,6 +974,14 @@ def build(root, out_apk, ai_mode="auto"):
 
     def keep_asset(rel):
         parts = rel.split("/")
+        # v6.6.916: in an update package, any heavy asset whose bytes match
+        # the lock (i.e. unchanged since the first-install package) is NOT
+        # shipped again; the device keeps its staged copy.
+        if not heavy_first and rel in HEAVY_LOCK:
+            full = os.path.join(root, rel)
+            if os.path.isfile(full) and \
+                    sha256_file(full) == HEAVY_LOCK[rel].get("sha256"):
+                return False
         if len(parts) >= 3 and parts[0] == "assets":
             if parts[1] == "rime":
                 return parts[-1] in RUNTIME_RIME
@@ -1030,6 +1051,33 @@ def build(root, out_apk, ai_mode="auto"):
                 n += 1
         log("assets packed: %d files (%d non-runtime files skipped)"
             % (n, skipped))
+        # v6.6.916: heavy-asset manifests. First-install package advertises
+        # every locked asset (so the device knows what a healthy install
+        # looks like); update package advertises only the changed ones.
+        if HEAVY_LOCK:
+            rows = []
+            for rel in sorted(HEAVY_LOCK):
+                full = os.path.join(root, rel)
+                entry = dict(HEAVY_LOCK[rel])
+                entry["bundled"] = bool(keep_asset(rel))
+                rows.append(entry)
+            if heavy_first:
+                payload = {"version": version_name, "kind": "first-install",
+                           "assets": rows}
+                target = "assets/heavy_manifest.json"
+            else:
+                changed = [r for r in rows if r["bundled"]]
+                payload = {"version": version_name, "kind": "update",
+                           "assets": changed}
+                target = "assets/heavy_updates.json"
+            blob = json.dumps(payload, ensure_ascii=False,
+                              sort_keys=True, indent=1) + "\n"
+            z.writestr(target, blob)
+            manifest_add(manifest_rows, target, len(blob.encode("utf-8")),
+                         hashlib.sha256(blob.encode("utf-8")).hexdigest())
+            log("heavy tier: %s manifest %d entries (%d bundled)"
+                % ("first-install" if heavy_first else "update",
+                   len(rows), sum(1 for r in rows if r["bundled"])))
         # v4.0.999: model.properties is tiny and always present; the GGUF
         # itself is STORED only when ai_bundle is true.
         z.writestr("assets/ai/model.properties", ai_props)
@@ -1138,11 +1186,16 @@ def main():
                     help="force a lightweight APK without the GGUF")
     ap.add_argument("--no-bump-version", action="store_true",
                     help="keep the current manifest version (skip the +1 bump of this build)")
+    ap.add_argument("--first-install", action="store_true",
+                    help="ship the full heavy assets (dictionaries/ASR/wubi core) "
+                         "for a fresh device; default is an update package that "
+                         "omits unchanged heavy assets")
     a = ap.parse_args()
     # Rule (2026-12-23): default packaging is LIGHTWEIGHT — never bundle the
     # GGUF unless --bundle-ai-model is passed explicitly. The device keeps the
     # model file installed by the previous full package.
     ai_mode = "bundle" if a.bundle_ai_model else "skip"
+    heavy_mode = "first" if a.first_install else "update"
     # Rule (2026-12-22): every build bumps the version sequentially from the
     # previous one; bump_version also refreshes tools/version_baseline.json and
     # syncs the current audit record (version + AndroidManifest.xml hash).
@@ -1155,7 +1208,8 @@ def main():
             print("[FAIL] version bump: " + str(e), flush=True)
             return 1
     try:
-        build(os.path.abspath(a.root), os.path.abspath(a.out), ai_mode=ai_mode)
+        build(os.path.abspath(a.root), os.path.abspath(a.out), ai_mode=ai_mode,
+              heavy_mode=heavy_mode)
         print("[OK] BUILD SUCCESS", flush=True)
         return 0
     except Exception as e:

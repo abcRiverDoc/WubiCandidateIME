@@ -926,6 +926,14 @@ public class WubiInputMethod extends InputMethodService
                 // staging; NativeJobQueue also catches job exceptions so this
                 // dedicated worker thread always survives.
                 try {
+                    // v6.6.916: first-install packages stage heavy assets
+                    // (dicts / ASR / wubi core) into filesDir once; later
+                    // overwrite installs reuse the staged copies and skip
+                    // this entirely.
+                    AssetTier.stageHeavy(WubiInputMethod.this);
+                } catch (Throwable ignored) {
+                }
+                try {
                     // v4.0.26: pre-render the shared sphere texture off-thread.
                     // Same idea as the PC renderer's GpuWarm(): first candidate row
                     // must never pay the 96x96 Lambert generation on the UI thread.

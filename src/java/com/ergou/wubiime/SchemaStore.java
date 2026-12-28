@@ -390,7 +390,14 @@ public class SchemaStore {
         InputStream in = null;
         OutputStream os = null;
         try {
-            in = ctx.getAssets().open(BUILTIN_DB);
+            // v6.6.916: update packages omit unchanged wubi98.db; a fresh
+            // device with an update-only APK has neither staged copy nor
+            // bundled bytes -> fail cleanly (caller shows an error).
+            try {
+                in = ctx.getAssets().open(BUILTIN_DB);
+            } catch (java.io.IOException missingInApk) {
+                return false;
+            }
             os = new FileOutputStream(tmp);
             byte[] buf = new byte[64 * 1024];
             int n;

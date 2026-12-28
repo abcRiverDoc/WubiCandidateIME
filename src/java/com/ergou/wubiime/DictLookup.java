@@ -13,6 +13,7 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.IOException;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -106,7 +107,23 @@ public class DictLookup {
             OutputStream os = null;
             boolean ok = false;
             try {
-                src = ctx.getAssets().open("dicts/" + name);
+                // v6.6.916: update packages omit unchanged heavy dicts; the
+                // device copy is authoritative. Only a genuinely fresh
+                // device (no staged file yet) needs the APK copy -- and an
+                // update package that lacks it reports a clear stale-install
+                // message instead of a raw IO error.
+                try {
+                    src = ctx.getAssets().open("dicts/" + name);
+                } catch (IOException missingInApk) {
+                    if (!AssetTier.isFirstInstallPackage(ctx)) {
+                        // No staged copy and no bundled bytes: cannot stage.
+                        // Keep the marker deleted so builtinReady() is honest.
+                        failed++;
+                        continue;
+                    }
+                    throw missingInApk;
+                }
+                if (src == null) { failed++; continue; }
                 os = new FileOutputStream(tmp);
                 byte[] buf = new byte[64 * 1024];
                 int n;
