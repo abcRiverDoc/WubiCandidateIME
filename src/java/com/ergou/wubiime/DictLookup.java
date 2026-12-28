@@ -684,20 +684,14 @@ public class DictLookup {
         return tmp;
     }
 
+    /** v6.6.908: Freewb Dict 2.0 BLOB decoding lives in Rust
+     *  (`dictnames::decode_freewb`, reached via NativeCore.decodeFreewb).
+     *  Null return = native unavailable -> empty text (no Java fallback). */
     private static String decodeFreewb(byte[] data) {
         if (data == null) return "";
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i + 1 < data.length; i += 2) {
-            int v = (data[i] & 0xff) | ((data[i + 1] & 0xff) << 8);
-            char ch = (char) (v ^ 0x18);
-            if (ch != '\r') sb.append(ch);
-        }
-        String s = sb.toString();
-        if (s.startsWith("\n")) {
-            int next = s.indexOf("\n", 1);
-            if (next >= 0) s = s.substring(next + 1);
-        }
-        return clip(s.replace("\n", " "), 180);
+        String decoded = NativeCore.decodeFreewb(data);
+        if (decoded == null) return "";
+        return clip(decoded, 180);
     }
 
     private static void queryFreewb(Context ctx, File file, String word,

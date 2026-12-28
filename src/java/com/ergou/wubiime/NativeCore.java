@@ -647,6 +647,12 @@ public final class NativeCore {
 
     // codes: [char0] | [char0, char1] | [char0, char1, char2] |
     // [char0, char1, char2, lastChar] full codes ("" = missing).
+    /** v6.6.908: Freewb Dict 2.0 BLOB decoding (Rust `decode_freewb`). */
+    public static String decodeFreewb(byte[] data) {
+        if (!ensureLoaded() || data == null) return null;
+        try { return nativeDecodeFreewb(data); } catch (Throwable ignored) { return null; }
+    }
+
     public static String wubiEncode(String[] codes) {
         try {
             if (!ensureLoaded() || codes == null) return null;
@@ -1145,6 +1151,7 @@ public final class NativeCore {
     private static native String nativeWubiDescribe(String word, String[] rows,
                                                      String[] actualCodes, String autoCode);
     private static native String nativeWubiEncode(String[] codes);
+    private static native String nativeDecodeFreewb(byte[] data);
     private static native int nativeDrawQualityNote(long nanos);
     private static native float nativeDrawQualityEma();
     private static native void nativeDrawQualityReset();

@@ -1954,6 +1954,31 @@ mod bridge {
         }
     }
 
+    /// v6.6.908: `DictLookup.decodeFreewb` — Freewb Dict 2.0 BLOB to text
+    /// (UTF-16LE XOR 0x18, drop CR, strip first-line header, flatten NL).
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeDecodeFreewb<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        data: JByteArray<'local>,
+    ) -> jstring {
+        let bytes: Vec<u8> = match env.convert_byte_array(&data) {
+            Ok(b) => b,
+            Err(_) => {
+                clear(&mut env);
+                return std::ptr::null_mut();
+            }
+        };
+        let out = guarded(|| crate::facade::decode_freewb(&bytes), String::new());
+        match env.new_string(out) {
+            Ok(s) => s.into_raw(),
+            Err(_) => {
+                clear(&mut env);
+                std::ptr::null_mut()
+            }
+        }
+    }
+
     #[no_mangle]
     pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeSpeedNote<'local>(
         _env: JNIEnv<'local>,

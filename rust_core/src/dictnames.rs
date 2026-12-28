@@ -136,3 +136,49 @@ mod tests {
         assert_eq!(move_name(&names, "a", 0), Some(v(&["a", "b", "c"])));
     }
 }
+
+/// v6.6.908: `DictLookup.decodeFreewb` — Freewb Dict 2.0 BLOB payload to
+/// display text. Decodes UTF-16LE code units XOR 0x18, drops `\r`, strips a
+/// leading first-line header ("\n...") and flattens `\n` to a space.
+/// Mirrors Java `decodeFreewb(byte[])`.
+pub fn decode_freewb(data: &[u8]) -> String {
+    let mut out = String::new();
+    let mut i = 0usize;
+    while i + 1 < data.len() {
+        let v = (data[i] as u32) | ((data[i + 1] as u32) << 8);
+        let ch = (v ^ 0x18) as u16;
+        if ch != '\r' as u16 {
+            if let Some(c) = char::from_u32(ch as u32) {
+                out.push(c);
+            }
+        }
+        i += 2;
+    }
+    let mut s = out;
+    if s.starts_with('\n') {
+        if let Some(pos) = s[1..].find('\n') {
+            s = s[pos + 2..].to_string();
+        }
+    }
+    s.replace('\n', " ")
+}
+
+#[cfg(test)]
+mod freewb_tests {
+    use super::*;
+    fn enc(s: &str) -> Vec<u8> {
+        let mut v = Vec::new();
+        for c in s.encode_utf16() {
+            let x = c ^ 0x18;
+            v.push((x & 0xff) as u8);
+            v.push((x >> 8) as u8);
+        }
+        v
+    }
+    #[test]
+    fn decode_freewb_strips_header_and_flattens_newlines() {
+        assert_eq!(decode_freewb(&enc("词条")), "词条");
+        assert_eq!(decode_freewb(&enc("\n标题\n正文\n第二行")), "正文 第二行");
+        assert_eq!(decode_freewb(&[]), "");
+    }
+}

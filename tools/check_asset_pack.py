@@ -195,8 +195,12 @@ def main():
        and "SELECT code, content FROM Library" in query
        and "decodeFreewb(r.getBlob(1))" in query,
        "queryFreewb() patches header, reads Library(code, content), decodes BLOB")
-    ok("(v ^ 0x18)" in src_dl and "SQLite format 3" in src_dl,
-       "decodeFreewb() XOR 0x18 and patchedCopy() SQLite magic intact")
+    dn_rs = open(os.path.join(ROOT, "rust_core", "src", "dictnames.rs"),
+                 encoding="utf-8").read()
+    ok("pub fn decode_freewb(data: &[u8])" in dn_rs and "^ 0x18" in dn_rs
+       and "SQLite format 3" in src_dl
+       and "NativeCore.decodeFreewb(data)" in src_dl,
+       "decodeFreewb() XOR 0x18 lives in Rust and patchedCopy() SQLite magic intact")
 
     def decode_freewb(data):
         chars = []

@@ -574,6 +574,11 @@ pub fn dict_move(names: &[String], name: &str, delta: i32) -> Option<Vec<String>
     crate::dictnames::move_name(names, name, delta)
 }
 
+/// v6.6.908: `DictLookup.decodeFreewb` — Freewb Dict 2.0 BLOB decoding.
+pub fn decode_freewb(data: &[u8]) -> String {
+    crate::dictnames::decode_freewb(data)
+}
+
 pub fn speed_note(n: i32, now: i64) -> bool {
     crate::speed::note(n, now);
     true
