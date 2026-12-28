@@ -3564,6 +3564,55 @@ mod bridge {
         )
     }
 
+    /// v6.6.912: FollowCardMetrics geometry+digest equality check.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeFollowCardMatches<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        a_sig: jlong,
+        a_w: jint,
+        a_h: jint,
+        a_chips: jint,
+        sig: jlong,
+        width_cap: jint,
+        height_cap: jint,
+        chips: jint,
+    ) -> jboolean {
+        if guarded(
+            || crate::facade::follow_card_matches(
+                a_sig as i64, a_w as i32, a_h as i32, a_chips as i32,
+                sig as i64, width_cap as i32, height_cap as i32, chips as i32),
+            false,
+        ) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
+    }
+
+    /// v6.6.912: SkinSnapshot 14-field equality check (`int[]` ints).
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeSkinSnapshotSame<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        a: JPrimitiveArray<'local, jint>,
+        b: JPrimitiveArray<'local, jint>,
+    ) -> jboolean {
+        let av = match arg_int_array(&mut env, &a) {
+            Some(v) => v,
+            None => return JNI_FALSE,
+        };
+        let bv = match arg_int_array(&mut env, &b) {
+            Some(v) => v,
+            None => return JNI_FALSE,
+        };
+        if guarded(|| crate::facade::skin_snapshot_same(&av, &bv), false) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
+    }
+
     /// v6.6.911: candidate highlight wrap-around + page re-anchor.
     /// Returns `[highlighted, groupStart]`; null on panic (caller keeps old).
     #[no_mangle]

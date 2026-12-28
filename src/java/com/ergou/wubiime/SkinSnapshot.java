@@ -108,20 +108,27 @@ public final class SkinSnapshot {
         return sCurrent;
     }
 
+    /** v6.6.912: field-by-field snapshot equality lives in Rust
+     *  (`uiutil::skin_snapshot_same`); the 14 fields are packed into an
+     *  int[] in declaration order. Native failure falls back to the same
+     *  compare so a changed snapshot still bumps the generation. */
     private static boolean sameAs(SkinSnapshot a, SkinSnapshot b) {
-        return a.gradientLetters == b.gradientLetters
-                && a.gradientTheme == b.gradientTheme
-                && a.brightness == b.brightness
-                && a.sphere == b.sphere
-                && a.skinEnabled == b.skinEnabled
-                && a.skinLevel == b.skinLevel
-                && a.skeuo == b.skeuo
-                && a.candTextSize == b.candTextSize
-                && a.candColor == b.candColor
-                && a.candGradient == b.candGradient
-                && a.candFont == b.candFont
-                && a.candGroupSize == b.candGroupSize
-                && a.candColumns == b.candColumns
-                && a.candRows == b.candRows;
+        int[] pa = pack(a);
+        int[] pb = pack(b);
+        if (NativeCore.skinSnapshotSame(pa, pb)) return true;
+        for (int i = 0; i < pa.length; i++) {
+            if (pa[i] != pb[i]) return false;
+        }
+        return true;
+    }
+
+    private static int[] pack(SkinSnapshot s) {
+        return new int[] {
+                s.gradientLetters ? 1 : 0, s.gradientTheme, s.brightness,
+                s.sphere ? 1 : 0, s.skinEnabled ? 1 : 0, s.skinLevel,
+                s.skeuo ? 1 : 0, s.candTextSize, s.candColor,
+                s.candGradient ? 1 : 0, s.candFont, s.candGroupSize,
+                s.candColumns, s.candRows
+        };
     }
 }

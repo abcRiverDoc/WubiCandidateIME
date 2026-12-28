@@ -275,6 +275,12 @@ fn sha1(msg: &[u8]) -> [u8; 20] {
 }
 
 /// `FollowCardMetrics.signature` — deterministic 64-bit layout signature.
+/// v6.6.912: `FollowCardMetrics.matches` — digest + geometry equality check.
+pub fn follow_card_matches(a_sig: i64, a_w: i32, a_h: i32, a_chips: i32,
+                           sig: i64, width_cap: i32, height_cap: i32, chips: i32) -> bool {
+    a_sig == sig && a_w == width_cap && a_h == height_cap && a_chips == chips
+}
+
 pub fn follow_card_signature(
     content_sig: i64,
     width_cap_px: i32,

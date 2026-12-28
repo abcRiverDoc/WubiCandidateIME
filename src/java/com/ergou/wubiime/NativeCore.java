@@ -1728,6 +1728,23 @@ public final class NativeCore {
         } catch (Throwable ignored) { return groupStart; }
     }
 
+    /** v6.6.912: FollowCardMetrics geometry+digest equality. */
+    public static boolean followCardMatches(long aSig, int aW, int aH, int aChips,
+                                           long sig, int widthCap, int heightCap, int chips) {
+        if (!ensureLoaded()) return false;
+        try {
+            return nativeFollowCardMatches(aSig, aW, aH, aChips, sig, widthCap, heightCap, chips);
+        } catch (Throwable ignored) { return false; }
+    }
+
+    /** v6.6.912: SkinSnapshot 14-field equality. */
+    public static boolean skinSnapshotSame(int[] a, int[] b) {
+        if (!ensureLoaded() || a == null || b == null) return false;
+        try {
+            return nativeSkinSnapshotSame(a, b);
+        } catch (Throwable ignored) { return false; }
+    }
+
     public static long[] uiClockTap(int taps, long lastTapAt, long upMs, long holdMs,
                                     long maxHoldMs, long gapMs) {
         try {
@@ -1742,6 +1759,9 @@ public final class NativeCore {
             int n, int visibleGroup, int delta);
     private static native int nativeUiCandPageStart(int groupStart, int n,
             int visibleGroup, int delta);
+    private static native boolean nativeFollowCardMatches(long aSig, int aW, int aH, int aChips,
+            long sig, int widthCap, int heightCap, int chips);
+    private static native boolean nativeSkinSnapshotSame(int[] a, int[] b);
     public static boolean uiRimeCodeLike(String s) {
         try {
             if (!ensureLoaded() || s == null) return false;

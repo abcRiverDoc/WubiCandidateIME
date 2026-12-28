@@ -1323,6 +1323,18 @@ pub fn ui_del_swipe_recognized(dx: f32, dy: f32, dp40: i32) -> bool {
 
 /// v6.6.911: candidate highlight wrap-around + page re-anchor
 /// (`WubiInputMethod.moveCandidateCursor`).
+/// v6.6.912: `FollowCardMetrics.matches` — digest + geometry equality.
+pub fn follow_card_matches(a_sig: i64, a_w: i32, a_h: i32, a_chips: i32,
+                           sig: i64, width_cap: i32, height_cap: i32, chips: i32) -> bool {
+    crate::textutil::follow_card_matches(a_sig, a_w, a_h, a_chips,
+                                         sig, width_cap, height_cap, chips)
+}
+
+/// v6.6.912: `SkinSnapshot.sameAs` — 14-field immutable snapshot equality.
+pub fn skin_snapshot_same(a: &[i32], b: &[i32]) -> bool {
+    crate::uiutil::skin_snapshot_same(a, b)
+}
+
 pub fn ui_cand_cursor_move(highlighted: i32, group_start: i32, n: i32,
                            visible_group: i32, delta: i32) -> (i32, i32) {
     crate::uiutil::cand_cursor_move(highlighted, group_start, n, visible_group, delta)

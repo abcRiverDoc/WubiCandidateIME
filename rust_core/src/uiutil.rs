@@ -513,6 +513,17 @@ pub fn cand_page_start(group_start: i32, n: i32, visible_group: i32,
     gs
 }
 
+
+/// v6.6.912: `SkinSnapshot.sameAs` — compare the 14 immutable fields.
+/// Inputs are packed in the fixed order used by SkinSnapshot (booleans as
+/// 0/1), so Java can pass two int[] of equal length.
+pub fn skin_snapshot_same(a: &[i32], b: &[i32]) -> bool {
+    if a.len() != b.len() || a.len() != 14 {
+        return false;
+    }
+    a.iter().zip(b.iter()).all(|(x, y)| x == y)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -728,6 +739,17 @@ mod tests {
         assert_eq!(clip_evict_count(19, CLIP_HISTORY_MAX), 0);
         assert_eq!(clip_evict_count(20, CLIP_HISTORY_MAX), 1);
         assert_eq!(clip_evict_count(25, CLIP_HISTORY_MAX), 6);
+    }
+
+    #[test]
+    fn skin_snapshot_equality() {
+        let a = [1, 1, 1, 1, 1, 1, 1, 28, 7, 1, 0, 20, 3, 6];
+        assert!(skin_snapshot_same(&a, &a));
+        let mut b = a;
+        b[7] = 26;
+        assert!(!skin_snapshot_same(&a, &b));
+        assert!(!skin_snapshot_same(&a, &a[..13]));
+        assert!(!skin_snapshot_same(&a, &[0; 14]));
     }
 
     #[test]

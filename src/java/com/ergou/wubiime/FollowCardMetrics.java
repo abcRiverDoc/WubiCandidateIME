@@ -45,7 +45,15 @@ public final class FollowCardMetrics {
 
     private static boolean matches(FollowCardMetrics m, long sig, int widthCapPx,
                                    int heightCapPx, int chipsMaxH) {
-        return m != null && m.sig == sig && m.widthCapPx == widthCapPx
+        // v6.6.912: the equality test lives in Rust (`textutil::follow_card_matches`);
+        // native failure falls back to the same field compare so a cache miss
+        // just re-measures once (never wrong layout).
+        if (m == null) return false;
+        if (NativeCore.followCardMatches(m.sig, m.widthCapPx, m.heightCapPx, m.chipsMaxH,
+                sig, widthCapPx, heightCapPx, chipsMaxH)) {
+            return true;
+        }
+        return m.sig == sig && m.widthCapPx == widthCapPx
                 && m.heightCapPx == heightCapPx && m.chipsMaxH == chipsMaxH;
     }
 
