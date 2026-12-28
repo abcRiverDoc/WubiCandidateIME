@@ -469,6 +469,50 @@ pub fn rime_has_non_ascii(s: &str) -> bool {
     s.encode_utf16().any(|u| u > 127)
 }
 
+
+/// v6.6.911: `WubiInputMethod.moveCandidateCursor` — wrap-around highlight
+/// movement plus groupStart re-anchor when the highlight leaves the page.
+/// Returns (highlighted, groupStart).
+pub fn cand_cursor_move(highlighted: i32, group_start: i32, n: i32,
+                        visible_group: i32, delta: i32) -> (i32, i32) {
+    if n <= 0 {
+        return (highlighted, group_start);
+    }
+    let mut idx = highlighted + delta;
+    if idx < 0 {
+        idx = n - 1;
+    } else if idx >= n {
+        idx = 0;
+    }
+    let step = visible_group.max(1);
+    let mut gs = group_start;
+    if idx < gs || idx >= gs + step {
+        let max_start = ((n - 1) / step) * step;
+        let want = (idx / step) * step;
+        gs = if want > max_start { max_start } else { want };
+    }
+    (idx, gs)
+}
+
+/// v6.6.911: `WubiInputMethod.pageCandidates` — flip one whole group and
+/// clamp groupStart to the last full page. Returns the new groupStart.
+pub fn cand_page_start(group_start: i32, n: i32, visible_group: i32,
+                       delta: i32) -> i32 {
+    if n <= 0 {
+        return group_start;
+    }
+    let step = visible_group.max(1);
+    let max_start = ((n - 1) / step) * step;
+    let mut gs = group_start + delta * step;
+    if gs < 0 {
+        gs = 0;
+    }
+    if gs > max_start {
+        gs = max_start;
+    }
+    gs
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -684,6 +728,22 @@ mod tests {
         assert_eq!(clip_evict_count(19, CLIP_HISTORY_MAX), 0);
         assert_eq!(clip_evict_count(20, CLIP_HISTORY_MAX), 1);
         assert_eq!(clip_evict_count(25, CLIP_HISTORY_MAX), 6);
+    }
+
+    #[test]
+    fn cand_cursor_and_page_math() {
+        // wrap-around
+        assert_eq!(cand_cursor_move(0, 0, 5, 5, -1), (4, 0));
+        assert_eq!(cand_cursor_move(4, 0, 5, 5, 1), (0, 0));
+        // leave page -> re-anchor to page start
+        assert_eq!(cand_cursor_move(2, 0, 12, 5, 3), (5, 5));
+        assert_eq!(cand_cursor_move(6, 5, 12, 5, -2), (4, 0));
+        // page flip clamps to last full page start
+        assert_eq!(cand_page_start(0, 12, 5, 1), 5);
+        assert_eq!(cand_page_start(5, 12, 5, 1), 10);
+        assert_eq!(cand_page_start(10, 12, 5, 1), 10);
+        assert_eq!(cand_page_start(0, 12, 5, -1), 0);
+        assert_eq!(cand_page_start(0, 0, 5, 1), 0);
     }
 
     #[test]

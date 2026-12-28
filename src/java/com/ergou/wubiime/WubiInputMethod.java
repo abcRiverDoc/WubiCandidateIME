@@ -2190,15 +2190,13 @@ public class WubiInputMethod extends InputMethodService
         }
         if (candidates.isEmpty()) { moveCursor(delta); return; }
         int n = candidates.size();
-        int idx = highlighted + delta;
-        if (idx < 0) idx = n - 1;
-        else if (idx >= n) idx = 0;
-        highlighted = idx;
-        int step = Math.max(1, visibleGroup);
-        if (idx < groupStart || idx >= groupStart + step) {
-            int maxStart = ((n - 1) / step) * step;
-            int want = (idx / step) * step;
-            groupStart = want > maxStart ? maxStart : want;
+        // v6.6.911: wrap-around + page re-anchor math lives in Rust
+        // (uiutil::cand_cursor_move via NativeCore.uiCandCursorMove).
+        int[] moved = NativeCore.uiCandCursorMove(highlighted, groupStart, n,
+                visibleGroup, delta);
+        if (moved != null && moved.length >= 2) {
+            highlighted = moved[0];
+            groupStart = moved[1];
         }
         refreshUi();
     }
@@ -2206,11 +2204,11 @@ public class WubiInputMethod extends InputMethodService
     /** Flip one WHOLE candidate group, matching the flex box's own pager. */
     private void pageCandidates(int delta) {
         if (candidates.isEmpty()) return;
-        int step = Math.max(1, visibleGroup);
-        int maxStart = ((candidates.size() - 1) / step) * step;
-        groupStart += delta * step;
-        if (groupStart < 0) groupStart = 0;
-        if (groupStart > maxStart) groupStart = maxStart;
+        // v6.6.911: the whole-group clamp lives in Rust
+        // (uiutil::cand_page_start via NativeCore.uiCandPageStart).
+        int next = NativeCore.uiCandPageStart(groupStart, candidates.size(),
+                visibleGroup, delta);
+        if (next != groupStart) groupStart = next;
         highlighted = 0;
         refreshUi();
     }

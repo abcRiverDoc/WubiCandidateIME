@@ -3564,6 +3564,56 @@ mod bridge {
         )
     }
 
+    /// v6.6.911: candidate highlight wrap-around + page re-anchor.
+    /// Returns `[highlighted, groupStart]`; null on panic (caller keeps old).
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiCandCursorMove<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        highlighted: jint,
+        group_start: jint,
+        n: jint,
+        visible_group: jint,
+        delta: jint,
+    ) -> jintArray {
+        let (h, g) = guarded(
+            || crate::facade::ui_cand_cursor_move(
+                highlighted as i32, group_start as i32, n as i32,
+                visible_group as i32, delta as i32),
+            (highlighted as i32, group_start as i32),
+        );
+        match env.new_int_array(2) {
+            Ok(arr) => {
+                if env.set_int_array_region(&arr, 0, &[h, g]).is_err() {
+                    clear(&mut env);
+                    return std::ptr::null_mut();
+                }
+                arr.into_raw()
+            }
+            Err(_) => {
+                clear(&mut env);
+                std::ptr::null_mut()
+            }
+        }
+    }
+
+    /// v6.6.911: candidate whole-group paging clamp.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiCandPageStart<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        group_start: jint,
+        n: jint,
+        visible_group: jint,
+        delta: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::ui_cand_page_start(
+                group_start as i32, n as i32, visible_group as i32, delta as i32),
+            group_start as i32,
+        )
+    }
+
     #[no_mangle]
     pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeUiClockFormatTime<'local>(
         mut env: JNIEnv<'local>,

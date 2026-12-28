@@ -1710,6 +1710,24 @@ public final class NativeCore {
     private static native long nativeUiClockMinuteDelay(long nowMs);
     private static native boolean nativeUiAutoDebounce(long editSeq, long rebuiltSeq,
             long nowMs, long firstPendingAt, long debounceMs, long maxCoalesceMs);
+    /** v6.6.911: candidate highlight wrap-around + page re-anchor. */
+    public static int[] uiCandCursorMove(int highlighted, int groupStart, int n,
+                                        int visibleGroup, int delta) {
+        if (!ensureLoaded()) return null;
+        try {
+            return nativeUiCandCursorMove(highlighted, groupStart, n, visibleGroup, delta);
+        } catch (Throwable ignored) { return null; }
+    }
+
+    /** v6.6.911: candidate whole-group paging clamp. */
+    public static int uiCandPageStart(int groupStart, int n, int visibleGroup,
+                                      int delta) {
+        if (!ensureLoaded()) return groupStart;
+        try {
+            return nativeUiCandPageStart(groupStart, n, visibleGroup, delta);
+        } catch (Throwable ignored) { return groupStart; }
+    }
+
     public static long[] uiClockTap(int taps, long lastTapAt, long upMs, long holdMs,
                                     long maxHoldMs, long gapMs) {
         try {
@@ -1720,6 +1738,10 @@ public final class NativeCore {
 
     private static native long[] nativeUiClockTap(int taps, long lastTapAt, long upMs,
             long holdMs, long maxHoldMs, long gapMs);
+    private static native int[] nativeUiCandCursorMove(int highlighted, int groupStart,
+            int n, int visibleGroup, int delta);
+    private static native int nativeUiCandPageStart(int groupStart, int n,
+            int visibleGroup, int delta);
     public static boolean uiRimeCodeLike(String s) {
         try {
             if (!ensureLoaded() || s == null) return false;

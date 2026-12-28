@@ -1321,6 +1321,19 @@ pub fn ui_del_swipe_recognized(dx: f32, dy: f32, dp40: i32) -> bool {
     crate::uiutil::del_swipe_recognized(dx, dy, dp40)
 }
 
+/// v6.6.911: candidate highlight wrap-around + page re-anchor
+/// (`WubiInputMethod.moveCandidateCursor`).
+pub fn ui_cand_cursor_move(highlighted: i32, group_start: i32, n: i32,
+                           visible_group: i32, delta: i32) -> (i32, i32) {
+    crate::uiutil::cand_cursor_move(highlighted, group_start, n, visible_group, delta)
+}
+
+/// v6.6.911: candidate whole-group paging clamp (`WubiInputMethod.pageCandidates`).
+pub fn ui_cand_page_start(group_start: i32, n: i32, visible_group: i32,
+                          delta: i32) -> i32 {
+    crate::uiutil::cand_page_start(group_start, n, visible_group, delta)
+}
+
 pub fn ui_clock_format_time(hour24: i32, minute: i32, is_24h: bool) -> String {
     crate::uiutil::clock_format_time(hour24, minute, is_24h)
 }
