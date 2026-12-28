@@ -6186,6 +6186,9 @@ public class WubiInputMethod extends InputMethodService
      */
     private void noteCommittedForPredict(String text) {
         String term = privateInputSession ? null : Predict.normalize(text);
+        // v6.6.909: a bare digit run is not a word context — never let it
+        // seed 联想 candidates (pressing number keys shows no candidates).
+        if (term != null && isDigitRun(term)) term = null;
         if (term == null) {
             predictLast = null;
             return;
@@ -6195,6 +6198,16 @@ public class WubiInputMethod extends InputMethodService
             Predict.scheduleSave();
         }
         predictLast = term;
+    }
+
+    /** True when the text is only ASCII digits (+., signs): number-page noise. */
+    private static boolean isDigitRun(String s) {
+        if (s == null || s.isEmpty()) return false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c < '0' || c > '9') return false;
+        }
+        return true;
     }
 
     /**
@@ -6207,7 +6220,11 @@ public class WubiInputMethod extends InputMethodService
         if (!candidates.isEmpty()) return;
         if (privateInputSession || amountMode || englishMode || pinyinMode
                 || panelEditActive() || addWordPanelOpen) return;
-        if (!composing.isEmpty()) return;
+        // v6.6.909: the number / science / equation pages are pure key pages —
+        // pressing a digit there must never pop prediction chips; and a
+        // digit-only committed run is not a word context for 联想 either.
+        if (kbPage == KeyLayouts.PAGE_NUMBER || kbPage == KeyLayouts.PAGE_SCI
+                || kbPage == KeyLayouts.PAGE_EQ) return;
         if (predictLast == null || predictLast.isEmpty()) return;
         String[] nexts = Predict.query(this, predictLast);
         if (nexts == null) return;
