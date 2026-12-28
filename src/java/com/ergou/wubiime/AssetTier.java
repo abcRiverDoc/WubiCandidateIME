@@ -126,6 +126,95 @@ public final class AssetTier {
     }
 
     /**
+     * v6.6.917: open a heavy asset as a readable stream, preferring the
+     * staged copy (filesDir) and falling back to the APK when bundled.
+     * Returns null when neither exists (update package on a stale device).
+     * Caller owns closing the stream.
+     */
+    public static InputStream openHeavy(Context ctx, String rel) {
+        File staged = stagedPath(ctx, rel);
+        if (staged.isFile() && staged.length() > 0) {
+            try { return new java.io.FileInputStream(staged); } catch (Throwable ignored) {}
+        }
+        try { return ctx.getAssets().open(rel); } catch (Throwable ignored) {}
+        return null;
+    }
+
+    /**
+     * v6.6.917: make sure every heavy asset in `names` has a staged copy;
+     * copies any that are bundled in the APK but absent from filesDir.
+     * Returns how many were copied. Safe to call on any thread.
+     */
+    public static synchronized int ensureStaged(Context ctx, String... names) {
+        if (names == null) return 0;
+        int copied = 0;
+        for (String rel : names) {
+            if (rel == null || rel.isEmpty()) continue;
+            File dest = stagedPath(ctx, rel);
+            if (dest.isFile() && dest.length() > 0) continue;
+            InputStream in = null;
+            java.io.OutputStream os = null;
+            File tmp = new File(dest.getParentFile(), dest.getName() + ".tmp");
+            try {
+                in = ctx.getAssets().open(rel);
+                File parent = dest.getParentFile();
+                if (parent != null && !parent.isDirectory() && !parent.mkdirs()) continue;
+                os = new java.io.FileOutputStream(tmp);
+                byte[] buf = new byte[64 * 1024];
+                int n;
+                while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                os.flush();
+            } catch (Throwable missing) {
+                try { if (tmp.isFile()) tmp.delete(); } catch (Throwable ignored) {}
+                continue;
+            } finally {
+                if (in != null) try { in.close(); } catch (Throwable ignored) {}
+                if (os != null) try { os.close(); } catch (Throwable ignored) {}
+            }
+            if (tmp.length() <= 0) { tmp.delete(); continue; }
+            if (!tmp.renameTo(dest)) {
+                if (!(dest.exists() && dest.delete() && tmp.renameTo(dest))) {
+                    tmp.delete();
+                    continue;
+                }
+            }
+            copied++;
+        }
+        return copied;
+    }
+
+    /**
+     * v6.6.917: cross-check the staged heavy set. When this APK is an update
+     * package (no heavy files bundled) but the device is missing a locked
+     * asset (e.g. the user updated from a build that never staged them),
+     * the missing entries are reported so callers can fall back clearly.
+     */
+    public static String[] lockedHeavyNames(Context ctx) {
+        InputStream in = null;
+        BufferedReader r = null;
+        try {
+            in = ctx.getAssets().open(UPDATE_MANIFEST);
+            r = new BufferedReader(new InputStreamReader(in, "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = r.readLine()) != null) sb.append(line).append('\n');
+            JSONObject obj = new JSONObject(sb.toString());
+            JSONArray arr = obj.optJSONArray("assets");
+            if (arr == null) return new String[0];
+            String[] out = new String[arr.length()];
+            for (int i = 0; i < arr.length(); i++) {
+                out[i] = arr.getJSONObject(i).getString("name");
+            }
+            return out;
+        } catch (Throwable ignored) {
+            return new String[0];
+        } finally {
+            if (r != null) try { r.close(); } catch (Throwable ignored) {}
+            if (in != null) try { in.close(); } catch (Throwable ignored) {}
+        }
+    }
+
+    /**
      * v6.6.916: boot-time bootstrap for first-install packages: copy every
      * bundled heavy asset that is not yet staged (and drop a stale staged
      * copy when the bundled bytes differ, detected via manifest sha256).

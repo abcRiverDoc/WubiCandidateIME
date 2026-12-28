@@ -931,6 +931,11 @@ public class WubiInputMethod extends InputMethodService
                     // overwrite installs reuse the staged copies and skip
                     // this entirely.
                     AssetTier.stageHeavy(WubiInputMethod.this);
+                    // v6.6.917: an update package that DOES carry a changed
+                    // heavy asset stages just that file; everything else is
+                    // left to the device copy.
+                    AssetTier.ensureStaged(WubiInputMethod.this,
+                            AssetTier.lockedHeavyNames(WubiInputMethod.this));
                 } catch (Throwable ignored) {
                 }
                 try {

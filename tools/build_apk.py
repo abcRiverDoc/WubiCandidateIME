@@ -172,6 +172,13 @@ def build(root, out_apk, ai_mode="auto", heavy_mode="update"):
             HEAVY_LOCK = {a["name"]: a for a in
                           json.load(hf).get("assets", [])}
     heavy_first = (heavy_mode == "first")
+    if HEAVY_LOCK:
+        # v6.6.917: the lock must match the current assets; otherwise a stale
+        # sha would omit a changed dictionary from update packages. Refresh is
+        # an explicit step: python tools/update_heavy_lock.py
+        run([sys.executable, os.path.join(root, "tools",
+                                          "update_heavy_lock.py"), "--check"],
+            env=t.env)
 
     # Hard gate (project rule 2026-11-30): the shipped dictionary is read-only.
     # Any accidental change to wubi98.db / wubi_index.bin / wubi_prefix.bin
@@ -857,6 +864,12 @@ def build(root, out_apk, ai_mode="auto", heavy_mode="update"):
     # (java_compat + GlobalSlot + deg-aware calc tail in Rust).
     run([sys.executable, os.path.join(root, "tools",
                                       "check_rust_shared_helpers.py")], env=t.env)
+
+    # Pre-build gate #124 (v6.6.917): heavy-asset tier contract — first-install
+    # ships the full heavy set, update packages omit unchanged heavy assets and
+    # the device reuses its staged copies.
+    run([sys.executable, os.path.join(root, "tools",
+                                      "check_heavy_tier.py")], env=t.env)
 
     # Keep the Rust index in lockstep with the built-in code table. It is a
     # derived asset: regenerating here prevents a stale index ever shipping.

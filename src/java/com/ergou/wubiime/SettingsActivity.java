@@ -285,7 +285,20 @@ public class SettingsActivity extends Activity {
                 ? new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
                         .format(new Date(updated))
                 : "未知";
-        versionLine.setText("版本 " + vName + "  ·  安装/更新于 " + stamp);
+        // v6.6.917: show the heavy-asset tier state — a first-install
+        // package bundles everything; an update package reuses the device
+        // copies (and says so when something is missing).
+        String tier;
+        if (AssetTier.isFirstInstallPackage(this)) {
+            tier = "完整包";
+        } else {
+            String[] missing = AssetTier.missingHeavy(this);
+            tier = missing.length == 0
+                    ? "更新包 · 沿用本机资产"
+                    : "更新包 · 缺 " + missing.length + " 项资产，请安装完整包";
+        }
+        versionLine.setText("版本 " + vName + "  ·  安装/更新于 " + stamp
+                + "  ·  " + tier);
         versionLine.setTextSize(12);
         versionLine.setTextColor(0xFF60708A);
         versionLine.setPadding(dp(16), dp(2), dp(16), dp(10));
