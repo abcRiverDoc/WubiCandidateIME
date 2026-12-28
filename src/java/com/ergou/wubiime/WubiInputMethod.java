@@ -2655,6 +2655,10 @@ public class WubiInputMethod extends InputMethodService
         buildPage();
         updateShift();
         refreshPageShortcut();
+        // v6.6.914: the number / science / equation pages hide the candidate
+        // window; switching page must re-apply the layout without waiting for
+        // the next keystroke.
+        refreshUi();
         toast("键盘：" + KeyLayouts.pageName(page));
     }
 
@@ -3391,7 +3395,7 @@ public class WubiInputMethod extends InputMethodService
             // afterwards. Any fresh caret callback is a safe chance to bring it
             // back without making the user hide and re-show the keyboard.
             if (followCand != null && !panelShown && !followDismissed
-                    && followCursorEnabled()
+                    && followCursorEnabled() && !numberPageHidden()
                     && followCand.getVisibility() != View.VISIBLE) {
                 followCand.setVisibility(View.VISIBLE);
                 lastFollowSigSet = false;
@@ -3789,7 +3793,7 @@ public class WubiInputMethod extends InputMethodService
             // v4.0.83: the panel lives in the SAME strip as the floating card.
             // Showing the card while a panel is open drew the chips straight on
             // top of the panel text ("完全重叠" on the device).
-            if (!panelShown && !followDismissed
+            if (!panelShown && !followDismissed && !numberPageHidden()
                     && followCand.getVisibility() != View.VISIBLE) {
                 // v4.0.83: land the position BEFORE the first visible frame.
                 // The old order queued the translation for the NEXT frame and
@@ -3818,8 +3822,8 @@ public class WubiInputMethod extends InputMethodService
             // v6.6.891: the number / science key pages have no candidates, and
             // the floating card sits right on top of the digit keys ("输入数字
             // 时悬浮框挡住了数字键"). Hide it there; it returns on the letter page.
-            if (kbPage == KeyLayouts.PAGE_NUMBER
-                    || kbPage == KeyLayouts.PAGE_SCI) {
+            if (kbPage == KeyLayouts.PAGE_NUMBER || kbPage == KeyLayouts.PAGE_SCI
+                    || kbPage == KeyLayouts.PAGE_EQ) {
                 if (followCand != null && followCand.getVisibility() != View.GONE) {
                     followCand.setVisibility(View.GONE);
                 }
@@ -5495,6 +5499,10 @@ public class WubiInputMethod extends InputMethodService
         // 悬浮框显示普通候选（已过滤 AI），键盘内只显示 AI 候选；
         // 仅当悬浮框不可用时（跟随光标关闭 / 被关掉 / 数字页 / 面板打开）
         // 键盘内才回退为全量候选，保证任何场景都有候选可点。
+        // v6.6.914: number / science / equation pages suppress the candidate
+        // window entirely (applyLayoutMode hides candHost); the inline strip
+        // must not fall back to normal candidates there either.
+        boolean numberPage = numberPageHidden();
         boolean overlayOwnsNormal = !panelShown && followCursorEnabled()
                 && !followDismissed && kbPage != KeyLayouts.PAGE_NUMBER
                 && kbPage != KeyLayouts.PAGE_SCI;
@@ -5530,7 +5538,7 @@ public class WubiInputMethod extends InputMethodService
         // still be rebuilt for 加词 (see applyLayoutMode). When the floating
         // card owns normal candidates, hide the in-keyboard strip unless there
         // are AI-only chips to show there.
-        boolean stripHidden = overlayOwnsNormal && !hasAiCand;
+        boolean stripHidden = (overlayOwnsNormal && !hasAiCand) || numberPage;
         if (flexCandidates != null && hasCand && !stripHidden) {
             if (candChanged) {
                 lastCandSig = sig;
@@ -5675,7 +5683,12 @@ public class WubiInputMethod extends InputMethodService
         //    be used here -- the in-keyboard row is the only sensible place).
         //  - 词典反查 (lookup): the panel already shows the answer; a candidate
         //    strip there is noise (it used to draw on top of the panel text).
-        int want = (panelShown && lookupPanelOpen) ? View.GONE : View.VISIBLE;
+        // v6.6.914: the number / science / equation key pages never show the
+        // candidate window — digits are typed straight into the host and no
+        // candidate chip can be meaningful there. Suppress the whole host
+        // (header + chip box) unless a panel owns the strip above the keyboard.
+        int want = (panelShown && lookupPanelOpen)
+                ? View.GONE : (numberPageHidden() ? View.GONE : View.VISIBLE);
         if (candHost.getVisibility() != want) candHost.setVisibility(want);
         // When the overlay is showing the candidates, collapse the in-keyboard
         // candidate box entirely (GONE, not just a placeholder) so the keyboard
@@ -5721,6 +5734,12 @@ public class WubiInputMethod extends InputMethodService
                 && flexCandidates.getVisibility() != View.VISIBLE) {
             flexCandidates.setVisibility(View.VISIBLE);
         }
+    }
+
+    /** v6.6.914: number / science / equation key pages show no candidate window. */
+    private boolean numberPageHidden() {
+        return kbPage == KeyLayouts.PAGE_NUMBER
+                || kbPage == KeyLayouts.PAGE_SCI || kbPage == KeyLayouts.PAGE_EQ;
     }
 
     /** Compact header button; fixed height so the info row never grows. */
@@ -7177,7 +7196,8 @@ public class WubiInputMethod extends InputMethodService
         }
         if (doRefresh) refreshUi();   // restore candidate view / tool row / number hints
         // v4.0.42: 面板关闭后把跟随候选卡放回来（用户手动收起的仍保持隐藏）。
-        if (followCand != null && !followDismissed && followCursorEnabled()) {
+        if (followCand != null && !followDismissed && followCursorEnabled()
+                && !numberPageHidden()) {
             followCand.setVisibility(View.VISIBLE);
             positionFollowCandidate();
         }

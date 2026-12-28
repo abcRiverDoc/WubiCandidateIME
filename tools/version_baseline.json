@@ -1,5 +1,5 @@
 {
-  "versionCode": 1069,
-  "versionName": "6.6.913",
+  "versionCode": 1070,
+  "versionName": "6.6.914",
   "rule": "Every build bumps sequentially from the user-set base 6.6.888 / 1044: versionCode +1; versionName patch +1 with 999 rolling over to the next minor (6.6.888 -> 6.6.889 ... 6.6.999 -> 7.0.0). Gates call version_contract.version_ok() instead of hard-coding a version."
 }
