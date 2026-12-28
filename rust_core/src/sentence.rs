@@ -18,7 +18,8 @@
 //! `assets/wubi_sentence.bin` from disk.
 
 use std::collections::HashMap;
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use crate::slot::GlobalSlot;
+
 
 pub const MIN_CODE_LEN: usize = 4;
 pub const MAX_WORD_CHARS: usize = 8;
@@ -192,23 +193,14 @@ impl Dictionary {
 }
 
 // ---- process-wide slot used by the JNI façade ---------------------------
-static SENTENCE: OnceLock<Mutex<Option<Dictionary>>> = OnceLock::new();
-
-fn slot() -> MutexGuard<'static, Option<Dictionary>> {
-    let m = SENTENCE.get_or_init(|| Mutex::new(None));
-    match m.lock() {
-        Ok(g) => g,
-        // A poisoned mutex must never wedge the IME input loop.
-        Err(e) => e.into_inner(),
-    }
-}
+static SENTENCE: GlobalSlot<Dictionary> = GlobalSlot::new();
 
 /// Parse and install the table as the process-wide sentence dictionary.
 /// Failure keeps any previously loaded table untouched and returns false.
 pub fn load(data: &[u8]) -> bool {
     match Dictionary::parse(data) {
         Ok(dict) => {
-            *slot() = Some(dict);
+            SENTENCE.store(Some(dict));
             true
         }
         Err(_) => false,
@@ -218,14 +210,12 @@ pub fn load(data: &[u8]) -> bool {
 /// Decode using the installed table; None when not loaded or no path covers
 /// the whole code.
 pub fn decode_loaded(code: &str) -> Option<String> {
-    let guard = slot();
-    guard.as_ref()?.decode(code)
+    SENTENCE.with(|d| d.decode(code)).flatten()
 }
 
 /// Number of entries in the installed table (0 when not loaded).
 pub fn loaded_size() -> usize {
-    let guard = slot();
-    guard.as_ref().map(|d| d.size()).unwrap_or(0)
+    SENTENCE.with(|d| d.size()).unwrap_or(0)
 }
 
 #[cfg(test)]

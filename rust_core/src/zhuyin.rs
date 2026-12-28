@@ -12,16 +12,13 @@
 //! per candidate refresh (no per-character JNI).
 
 use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
 
+use crate::slot::GlobalSlot;
 pub struct ZhuyinIndex {
     char_pinyin: HashMap<char, Box<str>>,
 }
 
-fn slot() -> &'static Mutex<Option<ZhuyinIndex>> {
-    static IDX: OnceLock<Mutex<Option<ZhuyinIndex>>> = OnceLock::new();
-    IDX.get_or_init(|| Mutex::new(None))
-}
+static IDX: GlobalSlot<ZhuyinIndex> = GlobalSlot::new();
 
 /// A tone-marked pinyin syllable plus optional `'`/`-` syllable separator.
 /// Rejects charset tags like `GBK` and PUA/radical noise from wb_spelling.
@@ -61,31 +58,23 @@ pub fn load(raw: &str) -> usize {
         return 0;
     }
     let n = map.len();
-    let mut guard = match slot().lock() {
-        Ok(g) => g,
-        Err(p) => p.into_inner(),
-    };
-    *guard = Some(ZhuyinIndex { char_pinyin: map });
+    IDX.store(Some(ZhuyinIndex { char_pinyin: map }));
     n
 }
 
 /// Tone-marked pinyin of one word/phrase, `''`-joined; empty if unknown.
 pub fn phrase_pinyin(word: &str) -> String {
-    let guard = match slot().lock() {
-        Ok(g) => g,
-        Err(_) => return String::new(),
-    };
-    let Some(idx) = guard.as_ref() else {
-        return String::new();
-    };
-    let mut parts: Vec<&str> = Vec::new();
-    for ch in word.chars() {
-        match idx.char_pinyin.get(&ch) {
-            Some(py) => parts.push(py),
-            None => return String::new(),
+    IDX.with(|idx| {
+        let mut parts: Vec<&str> = Vec::new();
+        for ch in word.chars() {
+            match idx.char_pinyin.get(&ch) {
+                Some(py) => parts.push(py),
+                None => return String::new(),
+            }
         }
-    }
-    parts.join("'")
+        parts.join("'")
+    })
+    .unwrap_or_default()
 }
 
 /// Batch annotation: one JNI call per candidate refresh.

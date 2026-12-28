@@ -94,6 +94,10 @@ pub mod followlayout;
 pub mod uiutil;
 pub mod predict;
 pub mod zhuyin;
+/// v6.6.907: shared Java-semantics helpers (java_trim / java_lines / is_cjk).
+pub mod java_compat;
+/// v6.6.907: shared poison-tolerant global Option<T> slot.
+pub mod slot;
 
 // ------------------------------------------------------------------
 // P3: one-shot UTF-8 byte[] transport for the full candidate list.
@@ -637,6 +641,57 @@ mod bridge {
             }
         };
         let pair = match guarded(|| crate::facade::calc_tail(&b), None) {
+            Some(p) => p,
+            None => return std::ptr::null_mut(),
+        };
+        let cls = match env.find_class("java/lang/String") {
+            Ok(c) => c,
+            Err(_) => {
+                clear(&mut env);
+                return std::ptr::null_mut();
+            }
+        };
+        let arr: JObjectArray = match env.new_object_array(2, cls, JObject::null()) {
+            Ok(a) => a,
+            Err(_) => {
+                clear(&mut env);
+                return std::ptr::null_mut();
+            }
+        };
+        for (i, s) in [pair.0, pair.1].iter().enumerate() {
+            let js = match env.new_string(s) {
+                Ok(v) => v,
+                Err(_) => {
+                    clear(&mut env);
+                    return std::ptr::null_mut();
+                }
+            };
+            if env.set_object_array_element(&arr, i as jsize, &js).is_err() {
+                clear(&mut env);
+                return std::ptr::null_mut();
+            }
+        }
+        arr.into_raw() as jobjectArray
+    }
+
+    /// v6.6.907: Java `CalcEngine.evaluateTail(before, deg)` — the whole
+    /// scan + evaluate decision now lives in Rust (`calc::evaluate_tail_deg`).
+    /// Returns {"expr", "value"} or null, same shape as nativeCalcEvalTail.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeCalcEvalTailDeg<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        before: JString<'local>,
+        deg: jboolean,
+    ) -> jobjectArray {
+        let b: String = match env.get_string(&before) {
+            Ok(s) => s.into(),
+            Err(_) => {
+                clear(&mut env);
+                return std::ptr::null_mut();
+            }
+        };
+        let pair = match guarded(|| crate::facade::calc_tail_deg(&b, deg != JNI_FALSE), None) {
             Some(p) => p,
             None => return std::ptr::null_mut(),
         };

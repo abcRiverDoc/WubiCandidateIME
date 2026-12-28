@@ -12,41 +12,7 @@
 //! The Java wrapper (`NativeCore.symbolsParse`) consumes the flat JNI form
 //! `[key, count, sym..., key, count, ...]` and rebuilds the LinkedHashMap.
 
-/// Java `String.trim()`: strips every char <= U+0020 from both ends.
-#[inline]
-fn java_trim(s: &str) -> &str {
-    s.trim_matches(|c: char| c <= ' ')
-}
-
-/// `BufferedReader.readLine()` splitting: `\n`, `\r` or `\r\n`.
-fn java_lines(text: &str) -> Vec<&str> {
-    let b = text.as_bytes();
-    let mut out: Vec<&str> = Vec::new();
-    let mut start = 0usize;
-    let mut i = 0usize;
-    while i < b.len() {
-        match b[i] {
-            b'\n' => {
-                out.push(&text[start..i]);
-                i += 1;
-                start = i;
-            }
-            b'\r' => {
-                out.push(&text[start..i]);
-                i += 1;
-                if i < b.len() && b[i] == b'\n' {
-                    i += 1;
-                }
-                start = i;
-            }
-            _ => i += 1,
-        }
-    }
-    if start < b.len() {
-        out.push(&text[start..]);
-    }
-    out
-}
+use crate::java_compat::{java_lines, java_trim};
 
 /// Strips one layer of matching outer quotes, then trims again.
 fn unquote(s: &str) -> &str {

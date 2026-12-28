@@ -22,15 +22,7 @@ pub const SEGMENT_MIN_LEN: usize = 2;
 /// Maximum characters of a committed segment stored.
 pub const SEGMENT_MAX_LEN: usize = 24;
 
-#[inline]
-fn is_cjk(c: char) -> bool {
-    ('\u{4e00}'..='\u{9fff}').contains(&c)
-}
-
-#[inline]
-fn is_content(c: char) -> bool {
-    is_cjk(c) || c.is_alphanumeric()
-}
+use crate::java_compat::{is_cjk, is_content};
 
 /// Split committed text into sentence segments on any non-content char and
 /// return the trailing 2..=24 chars of each segment as learnable units.

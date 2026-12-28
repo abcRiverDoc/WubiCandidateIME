@@ -225,6 +225,12 @@ pub fn calc_tail(before: &str) -> Option<(String, String)> {
     crate::calc::evaluate_tail(before).map(|r| (r.expr, r.value))
 }
 
+/// v6.6.907: degree-mode-aware tail evaluation (Java `CalcEngine.evaluateTail`).
+/// Scientific tails route to the f64 engine; plain ones to fixed-point.
+pub fn calc_tail_deg(before: &str, deg: bool) -> Option<(String, String)> {
+    crate::calc::evaluate_tail_deg(before, deg).map(|r| (r.expr, r.value))
+}
+
 /// v4.0.668: scientific expression (parentheses / ^ / ! / trig / log / √ /
 /// π / e). `deg` selects degree mode for trig. None = parse/domain error.
 pub fn sci_eval(expr: &str, deg: bool) -> Option<String> {

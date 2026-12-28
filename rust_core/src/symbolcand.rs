@@ -13,7 +13,7 @@
 //! flat form as `symbolsParse` (`[key, count, sym..., ...]`); an unloaded or
 //! failed slot returns `None` so Java keeps its own map loop.
 
-use std::sync::{Mutex, OnceLock};
+use crate::slot::GlobalSlot;
 
 pub struct SymbolCand {
     pub text: String,
@@ -26,11 +26,7 @@ pub struct SymbolTable {
     pub entries: Vec<(String, Vec<String>)>,
 }
 
-static TABLE: OnceLock<Mutex<Option<SymbolTable>>> = OnceLock::new();
-
-fn slot() -> &'static Mutex<Option<SymbolTable>> {
-    TABLE.get_or_init(|| Mutex::new(None))
-}
+static TABLE: GlobalSlot<SymbolTable> = GlobalSlot::new();
 
 /// Load the merged ordered table from flat `[key, count, syms...]` rows.
 pub fn load_flat(flat: &[String]) -> bool {
@@ -56,11 +52,7 @@ pub fn load_flat(flat: &[String]) -> bool {
     if entries.is_empty() {
         return false;
     }
-    let mut guard = match slot().lock() {
-        Ok(g) => g,
-        Err(p) => p.into_inner(),
-    };
-    *guard = Some(SymbolTable { entries });
+    TABLE.store(Some(SymbolTable { entries }));
     true
 }
 
@@ -119,12 +111,7 @@ fn candidates_in(t: &SymbolTable, code: &str) -> Vec<SymbolCand> {
 /// Flat triples `[text, code, comment, ...]` from the loaded slot. `None` when
 /// no table is loaded (Java falls back to its own `symbols` map).
 pub fn candidates_flat(code: &str) -> Option<Vec<String>> {
-    let guard = match slot().lock() {
-        Ok(g) => g,
-        Err(p) => p.into_inner(),
-    };
-    let t = (*guard).as_ref()?;
-    let cands = candidates_in(t, code);
+    let cands = TABLE.with(|t| candidates_in(t, code))?;
     let mut out: Vec<String> = Vec::with_capacity(cands.len() * 3);
     for c in cands {
         out.push(c.text);

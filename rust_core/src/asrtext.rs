@@ -10,14 +10,11 @@
 //! Ported over UTF-16 units (Java charAt semantics) so surrogates and every
 //! boundary case stay bit-identical to the original Java code.
 
+use crate::java_compat::is_cjk_u16;
+
 #[inline]
 fn is_ascii_letter(c: u16) -> bool {
     (b'a' as u16..=b'z' as u16).contains(&c) || (b'A' as u16..=b'Z' as u16).contains(&c)
-}
-
-#[inline]
-fn is_cjk(c: u16) -> bool {
-    (0x4e00..=0x9fff).contains(&c)
 }
 
 /// Java `singleLetterBefore(StringBuilder s)`: last char is an ASCII letter
@@ -67,10 +64,10 @@ pub fn normalize_asr_text(text: &str) -> String {
         {
             continue;
         }
-        if letter_before && is_cjk(next) {
+        if letter_before && is_cjk_u16(next) {
             continue;
         }
-        if is_cjk(prev) && letter_after {
+        if is_cjk_u16(prev) && letter_after {
             continue;
         }
         out.push(c);

@@ -517,6 +517,12 @@ public final class NativeCore {
         try { return nativeCalcEvalTail(before); } catch (Throwable ignored) { return null; }
     }
 
+    /** v6.6.907: degree-aware tail evaluation (whole scan lives in Rust). */
+    public static String[] calcEvalTailDeg(String before, boolean deg) {
+        if (!ensureLoaded() || before == null) return null;
+        try { return nativeCalcEvalTailDeg(before, deg); } catch (Throwable ignored) { return null; }
+    }
+
     // ---- v4.0.668: scientific evaluator fast path ----------------------
     // deg != 0 selects degree mode. Null means "Rust unavailable OR invalid";
     // SciEngine then runs its frozen Java fallback.
@@ -1147,6 +1153,7 @@ public final class NativeCore {
     private static native String[] nativePinyinQuery(String input, String scheme);
     private static native String nativeCalcEval(String expr);
     private static native String[] nativeCalcEvalTail(String before);
+    private static native String[] nativeCalcEvalTailDeg(String before, boolean deg);
     private static native String nativeSciEval(String expr, boolean deg);
     private static native String[] nativeAmountCandidates(String digits);
     private static native String nativeAmountChinese(String digits, boolean upper);

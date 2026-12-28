@@ -27,11 +27,14 @@ fn is_digit(c: char) -> bool {
 }
 
 /// Characters that may belong to an expression; "*" and "/" are ASCII
-/// aliases for × and ÷.
+/// aliases for × and ÷. v6.6.907: widened with the scientific charset
+/// (CalcEngine.evaluateTail scans `isExprChar || SciEngine.isSciExprChar`)
+/// so "sin(30)+2" is captured whole.
 #[inline]
 fn is_expr_char(c: char) -> bool {
-    is_digit(c) || c == '.' || c == '+' || c == '-'
-        || c == '×' || c == '÷' || c == '%' || c == '*' || c == '/'
+    is_digit(c) || c == '.' || c == '+' || c == '-' || c == '×' || c == '÷'
+        || c == '%' || c == '*' || c == '/' || c == '^' || c == '!' || c == '('
+        || c == ')' || c == '√' || c == 'π' || c.is_ascii_alphabetic()
 }
 
 #[inline]
@@ -53,6 +56,15 @@ fn has_binary_operator(chars: &[char]) -> bool {
 /// Scan the tail of `before` (editor text before the caret) and evaluate a
 /// trailing numeric expression. None when there is nothing to calculate.
 pub fn evaluate_tail(before: &str) -> Option<TailResult> {
+    evaluate_tail_deg(before, false)
+}
+
+/// v6.6.907: degree-mode-aware tail scan/evaluate — mirror of Java
+/// `CalcEngine.evaluateTail(before, deg)`. The scan window uses the wider
+/// scientific charset; a scientific expression routes to `sci::evaluate_sci`
+/// and a plain one to the fixed-point evaluator. A valid tail may end in a
+/// digit, `)` or `!`.
+pub fn evaluate_tail_deg(before: &str, deg: bool) -> Option<TailResult> {
     if before.is_empty() {
         return None;
     }
@@ -67,17 +79,22 @@ pub fn evaluate_tail(before: &str) -> Option<TailResult> {
         return None; // no expression chars at tail
     }
     let expr_chars = &all[i..end];
-    if expr_chars.len() > MAX_EXPR {
-        return None;
+    // Accept a digit, ')' or '!' as a valid expression terminator.
+    match *expr_chars.last()? {
+        c if is_digit(c) || c == ')' || c == '!' => {}
+        _ => return None,
     }
-    // A calculable expression must end in a digit, never an operator.
-    if !is_digit(*expr_chars.last()?) {
+    let expr: String = expr_chars.iter().collect();
+    if crate::sci::needs_sci(expr_chars) {
+        let value = crate::sci::evaluate_sci(&expr, deg)?;
+        return Some(TailResult { expr, value });
+    }
+    if expr_chars.len() > MAX_EXPR {
         return None;
     }
     if !has_binary_operator(expr_chars) {
         return None;
     }
-    let expr: String = expr_chars.iter().collect();
     let value = evaluate(&expr)?;
     Some(TailResult { expr, value })
 }
@@ -206,6 +223,31 @@ mod tests {
         ];
         for (expr, want) in cases {
             assert_eq!(evaluate(expr).as_deref(), *want, "expr={}", expr);
+        }
+    }
+
+    #[test]
+    fn golden_tail_deg_sci_and_plain() {
+        // v6.6.907: mirrors Java CalcEngine.evaluateTail(before, deg) —
+        // scientific tails route to the f64 engine, plain ones stay fixed-point.
+        let cases: &[(&str, bool, Option<(&str, &str)>)] = &[
+            ("sin(30)+2", false, Some(("sin(30)+2", "1.0119683759"))),
+            ("sin(30)+2", true, Some(("sin(30)+2", "2.5"))),
+            ("2^10", false, Some(("2^10", "1024"))),
+            ("5!", false, Some(("5!", "120"))),
+            ("12+34", true, Some(("12+34", "46"))),
+            ("", false, None),
+        ];
+        for (before, deg, want) in cases {
+            let got = evaluate_tail_deg(before, *deg);
+            match want {
+                None => assert!(got.is_none(), "before={} deg={}", before, deg),
+                Some((we, wv)) => {
+                    let g = got.unwrap();
+                    assert_eq!(g.expr, *we, "before={} deg={}", before, deg);
+                    assert_eq!(g.value, *wv, "before={} deg={}", before, deg);
+                }
+            }
         }
     }
 

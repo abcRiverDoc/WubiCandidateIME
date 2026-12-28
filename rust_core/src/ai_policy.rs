@@ -21,22 +21,8 @@ pub const CONTEXT_MAX_CHARS: usize = 24;
 
 const REJECT_WORDS: [&str; 6] = ["错误", "应为", "输入", "作为AI", "抱歉", "解释"];
 
-#[inline]
-fn is_cjk(c: char) -> bool {
-    ('\u{4e00}'..='\u{9fff}').contains(&c)
-}
+use crate::java_compat::{is_cjk, java_trim};
 
-/// Java `String.trim()`: removes leading/trailing chars with code <= U+0020
-/// only (NOT the wider Unicode whitespace that Rust's `str::trim` strips).
-#[inline]
-fn java_trim(s: &str) -> &str {
-    s.trim_matches(|c: char| (c as u32) <= 0x20)
-}
-
-#[inline]
-fn is_context_char(c: char) -> bool {
-    is_cjk(c) || c.is_alphanumeric()
-}
 
 #[inline]
 fn is_kept_punct(c: char) -> bool {
@@ -53,7 +39,7 @@ fn is_quote(c: char) -> bool {
 
 /// True when text contains punctuation/whitespace/symbols (a round boundary).
 pub fn has_symbol_boundary(text: &str) -> bool {
-    text.chars().any(|c| !is_context_char(c))
+    text.chars().any(|c| !crate::java_compat::is_content(c))
 }
 
 /// Current-round context tail. Everything up to and including the last
@@ -66,7 +52,7 @@ pub fn context_tail(text: &str) -> String {
     }
     let mut boundary: Option<usize> = None;
     for (i, &c) in chars.iter().enumerate() {
-        if !is_context_char(c) {
+        if !crate::java_compat::is_content(c) {
             boundary = Some(i + 1);
         }
     }

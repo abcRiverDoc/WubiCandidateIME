@@ -48,6 +48,13 @@ public final class CalcEngine {
      */
     public static Result evaluateTail(String before, boolean deg) {
         if (before == null || before.length() == 0) return null;
+        // v6.6.907: the whole tail scan + evaluate decision lives in Rust
+        // (calc::evaluate_tail_deg); the Java body below stays as the
+        // no-.so fallback, matching the evaluate() split.
+        String[] nativeOut = NativeCore.calcEvalTailDeg(before, deg);
+        if (nativeOut != null && nativeOut.length >= 2) {
+            return new Result(nativeOut[0], nativeOut[1]);
+        }
         int start = Math.max(0, before.length() - MAX_SCAN);
         int end = before.length();
 

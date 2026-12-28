@@ -20,8 +20,9 @@
 //! to the process-wide slot below. Zero Android dependency: host tests parse
 //! the real `assets/rime/pinyin_common.idx.bin`.
 
+use crate::slot::GlobalSlot;
 use std::cmp::Ordering;
-use std::sync::{Mutex, MutexGuard, OnceLock};
+
 
 pub const SCHEME_COMMON: &str = "common";
 pub const SCHEME_TERRA: &str = "terra";
@@ -302,21 +303,13 @@ fn add_all(
 }
 
 // ---- process-wide slot used by the JNI façade ---------------------------
-static PINYIN: OnceLock<Mutex<Option<PinyinIndex>>> = OnceLock::new();
-
-fn slot() -> MutexGuard<'static, Option<PinyinIndex>> {
-    let m = PINYIN.get_or_init(|| Mutex::new(None));
-    match m.lock() {
-        Ok(g) => g,
-        Err(e) => e.into_inner(),
-    }
-}
+static PINYIN: GlobalSlot<PinyinIndex> = GlobalSlot::new();
 
 /// Parse + install the common pinyin index. Failure keeps the previous index.
 pub fn load(data: Vec<u8>) -> bool {
     match PinyinIndex::parse(data) {
         Ok(idx) => {
-            *slot() = Some(idx);
+            PINYIN.store(Some(idx));
             true
         }
         Err(_) => false,
@@ -325,14 +318,12 @@ pub fn load(data: Vec<u8>) -> bool {
 
 /// Query the installed index; None when nothing is loaded / blob corrupt.
 pub fn query_loaded(input: &str, scheme: &str) -> Option<Vec<PinyinCand>> {
-    let guard = slot();
-    guard.as_ref()?.query(input, scheme)
+    PINYIN.with(|idx| idx.query(input, scheme)).flatten()
 }
 
 /// Number of keys in the installed index (0 when not loaded).
 pub fn loaded_keys() -> usize {
-    let guard = slot();
-    guard.as_ref().map(|d| d.key_count()).unwrap_or(0)
+    PINYIN.with(|d| d.key_count()).unwrap_or(0)
 }
 
 #[cfg(test)]

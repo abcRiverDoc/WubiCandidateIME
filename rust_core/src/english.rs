@@ -13,43 +13,8 @@
 //! A process-wide slot holds the parsed table; the JNI bridge loads the raw
 //! asset bytes once and forwards queries here.
 
-use std::sync::{Mutex, OnceLock};
-
-/// Java `String.trim()`: strips every char <= U+0020 from both ends.
-#[inline]
-fn java_trim(s: &str) -> &str {
-    s.trim_matches(|c: char| c <= ' ')
-}
-
-/// `BufferedReader.readLine()` splitting: `\n`, `\r` or `\r\n`.
-fn java_lines(text: &str) -> Vec<&str> {
-    let b = text.as_bytes();
-    let mut out: Vec<&str> = Vec::new();
-    let mut start = 0usize;
-    let mut i = 0usize;
-    while i < b.len() {
-        match b[i] {
-            b'\n' => {
-                out.push(&text[start..i]);
-                i += 1;
-                start = i;
-            }
-            b'\r' => {
-                out.push(&text[start..i]);
-                i += 1;
-                if i < b.len() && b[i] == b'\n' {
-                    i += 1;
-                }
-                start = i;
-            }
-            _ => i += 1,
-        }
-    }
-    if start < b.len() {
-        out.push(&text[start..]);
-    }
-    out
-}
+use crate::java_compat::{java_lines, java_trim};
+use crate::slot::GlobalSlot;
 
 pub struct EnglishIndex {
     words: Vec<String>,
@@ -110,11 +75,7 @@ impl EnglishIndex {
     }
 }
 
-static ENGLISH: OnceLock<Mutex<Option<EnglishIndex>>> = OnceLock::new();
-
-fn slot() -> &'static Mutex<Option<EnglishIndex>> {
-    ENGLISH.get_or_init(|| Mutex::new(None))
-}
+static ENGLISH: GlobalSlot<EnglishIndex> = GlobalSlot::new();
 
 /// Parse + install the dictionary; returns the word count (0 = rejected).
 pub fn load(raw: Vec<u8>) -> usize {
@@ -123,28 +84,17 @@ pub fn load(raw: Vec<u8>) -> usize {
     if n == 0 {
         return 0;
     }
-    match slot().lock() {
-        Ok(mut g) => *g = Some(idx),
-        Err(e) => *e.into_inner() = Some(idx),
-    }
+    ENGLISH.store(Some(idx));
     n
 }
 
 /// Prefix candidates from the installed table; None when nothing is loaded.
 pub fn query_loaded(prefix: &str, limit: usize) -> Option<Vec<String>> {
-    let g = match slot().lock() {
-        Ok(g) => g,
-        Err(e) => e.into_inner(),
-    };
-    g.as_ref().map(|idx| idx.query(prefix, limit))
+    ENGLISH.with(|idx| idx.query(prefix, limit))
 }
 
 pub fn loaded_size() -> usize {
-    let g = match slot().lock() {
-        Ok(g) => g,
-        Err(e) => e.into_inner(),
-    };
-    g.as_ref().map(|idx| idx.len()).unwrap_or(0)
+    ENGLISH.with(|idx| idx.len()).unwrap_or(0)
 }
 
 #[cfg(test)]
