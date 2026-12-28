@@ -653,6 +653,24 @@ public final class NativeCore {
         try { return nativeDecodeFreewb(data); } catch (Throwable ignored) { return null; }
     }
 
+    /** v6.6.910: WubiEncoder.diagnose — reason when encoding fails. */
+    public static String wubiDiagnose(String word, String[] codes) {
+        if (!ensureLoaded() || word == null) return null;
+        try { return nativeWubiDiagnose(word, codes); } catch (Throwable ignored) { return null; }
+    }
+
+    /** v6.6.910: DictLookup.looksLikeWordColumn — SQLite Word-column heuristic. */
+    public static boolean dictLooksLikeWordColumn(String col) {
+        if (!ensureLoaded() || col == null) return false;
+        try { return nativeDictLooksLikeWordColumn(col); } catch (Throwable ignored) { return false; }
+    }
+
+    /** v6.6.910: SwipeConfig.allKeys — unique glyph keys across all pages. */
+    public static String[] swipeAllKeys(int pages, boolean expanded) {
+        if (!ensureLoaded()) return null;
+        try { return nativeSwipeAllKeys(pages, expanded); } catch (Throwable ignored) { return null; }
+    }
+
     public static String wubiEncode(String[] codes) {
         try {
             if (!ensureLoaded() || codes == null) return null;
@@ -1151,6 +1169,9 @@ public final class NativeCore {
     private static native String nativeWubiDescribe(String word, String[] rows,
                                                      String[] actualCodes, String autoCode);
     private static native String nativeWubiEncode(String[] codes);
+    private static native String nativeWubiDiagnose(String word, String[] codes);
+    private static native boolean nativeDictLooksLikeWordColumn(String col);
+    private static native String[] nativeSwipeAllKeys(int pages, boolean expanded);
     private static native String nativeDecodeFreewb(byte[] data);
     private static native int nativeDrawQualityNote(long nanos);
     private static native float nativeDrawQualityEma();

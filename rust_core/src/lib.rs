@@ -1762,6 +1762,26 @@ mod bridge {
         opt_jstring(&mut env, out)
     }
 
+    /// v6.6.910: Java `WubiEncoder.diagnose` — reason text when encode fails.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeWubiDiagnose<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        word: JString<'local>,
+        codes: JObjectArray<'local>,
+    ) -> jstring {
+        let w = match arg_string(&mut env, &word) {
+            Some(v) => v,
+            None => return std::ptr::null_mut(),
+        };
+        let c = match arg_string_array(&mut env, &codes) {
+            Some(v) => v,
+            None => Vec::new(),
+        };
+        let out = guarded(|| crate::facade::wubi_diagnose(&w, &c), String::new());
+        opt_jstring(&mut env, Some(out))
+    }
+
     #[no_mangle]
     pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeDrawQualityNote<'local>(
         _env: JNIEnv<'local>,
@@ -1976,6 +1996,24 @@ mod bridge {
                 clear(&mut env);
                 std::ptr::null_mut()
             }
+        }
+    }
+
+    /// v6.6.910: `DictLookup.looksLikeWordColumn`.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeDictLooksLikeWordColumn<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        col: JString<'local>,
+    ) -> jboolean {
+        let c = match arg_string(&mut env, &col) {
+            Some(v) => v,
+            None => return JNI_FALSE,
+        };
+        if guarded(|| crate::facade::dict_looks_like_word_column(&c), false) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
         }
     }
 
@@ -2263,6 +2301,21 @@ mod bridge {
     ) -> jstring {
         let out = guarded(|| crate::facade::swipe_group_name(group as i32), None);
         opt_jstring(&mut env, out)
+    }
+
+    /// v6.6.910: `SwipeConfig.allKeys` — unique glyph keys across all pages.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeSwipeAllKeys<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        pages: jint,
+        expanded: jboolean,
+    ) -> jobjectArray {
+        let rows = guarded(
+            || crate::facade::swipe_all_keys(pages as i32, expanded != 0),
+            Vec::new(),
+        );
+        to_string_array(&mut env, &rows)
     }
 
     // ---- v4.1.15: WubiInputMethod text helpers + /xx symbol guide --------

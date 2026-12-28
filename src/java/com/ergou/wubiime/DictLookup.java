@@ -547,12 +547,10 @@ public class DictLookup {
     // generic SQLite
     // ------------------------------------------------------------------
 
+    /** v6.6.910: column-name heuristic lives in Rust
+     *  (`dictnames::looks_like_word_column`); false on native failure. */
     private static boolean looksLikeWordColumn(String col) {
-        String c = col.toLowerCase();
-        String[] names = {"word", "词", "词条", "词语", "term", "text", "title",
-                "headword", "ci", "key", "name", "条目", "汉字", "字"};
-        for (String n : names) if (c.equals(n)) return true;
-        return c.contains("word");
+        return col != null && NativeCore.dictLooksLikeWordColumn(col);
     }
 
     private static String q(String ident) {

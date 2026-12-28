@@ -75,15 +75,16 @@ public class WubiEncoder {
         return f == null ? "" : f;
     }
 
-    /** Human readable reason when encode() fails. */
+    /** Human readable reason when encode() fails.
+     *  v6.6.910: the diagnosis text lives in Rust (`wubiencoder::diagnose`);
+     *  Java only prefetches the full codes. Null native = neutral "词条为空". */
     public String diagnose(String word) {
         if (word == null || word.isEmpty()) return "词条为空";
-        int bad = -1;
+        String[] codes = new String[word.length()];
         for (int i = 0; i < word.length(); i++) {
-            if (fullCode(word.charAt(i)) == null) { bad = i; break; }
+            codes[i] = fc(word.charAt(i));
         }
-        if (bad >= 0) return "第 " + (bad + 1) + " 个字「" + word.charAt(bad)
-                + "」在单字码表里没有全码，请手动填编码";
-        return "构词码不足（需要至少两码的单字）";
+        String out = NativeCore.wubiDiagnose(word, codes);
+        return out == null || out.isEmpty() ? "词条为空" : out;
     }
 }

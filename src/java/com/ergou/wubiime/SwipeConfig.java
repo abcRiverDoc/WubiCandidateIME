@@ -167,20 +167,11 @@ public final class SwipeConfig {
     public static String[] actionValues() { return ACTION_VALUES; }
 
     /** All plain glyph keys that can own a swipe, for the per-key editor. */
+    /** v6.6.910: the glyph-key sweep lives in Rust (`swipe::all_keys`),
+     *  driven by the KeyLayouts grids; native failure -> empty array. */
     public static String[] allKeys() {
-        List<String> out = new ArrayList<String>();
-        for (int p = 0; p < KeyLayouts.PAGE_COUNT; p++) {
-            String[][] rows = KeyLayouts.rows(p);
-            for (String[] r : rows) {
-                for (String k : r) {
-                    if (k != null && !k.startsWith("@") && k.length() == 1
-                            && !out.contains(k)) {
-                        out.add(k);
-                    }
-                }
-            }
-        }
-        return out.toArray(new String[out.size()]);
+        String[] out = NativeCore.swipeAllKeys(KeyLayouts.PAGE_COUNT, false);
+        return out == null ? new String[0] : out;
     }
 
     /** Remove every per-group / per-key override (does not touch the switches). */

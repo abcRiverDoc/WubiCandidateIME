@@ -515,6 +515,17 @@ pub fn wubi_encode(codes: &[String]) -> Option<String> {
     Some(crate::wubiencoder::encode(codes))
 }
 
+/// v6.6.910: `WubiEncoder.diagnose` — reason text when encoding fails.
+/// `codes` is one entry per char (`""` = missing full code).
+pub fn wubi_diagnose(word: &str, codes: &[String]) -> String {
+    let chars: Vec<char> = word.chars().collect();
+    let opts: Vec<Option<String>> = codes
+        .iter()
+        .map(|c| if c.is_empty() { None } else { Some(c.clone()) })
+        .collect();
+    crate::wubiencoder::diagnose(&chars, &opts)
+}
+
 /// DrawQuality controller: feed one draw duration (ns) -> new level.
 pub fn draw_quality_note(nanos: i64) -> i32 {
     crate::drawquality::note(nanos)
@@ -577,6 +588,11 @@ pub fn dict_move(names: &[String], name: &str, delta: i32) -> Option<Vec<String>
 /// v6.6.908: `DictLookup.decodeFreewb` — Freewb Dict 2.0 BLOB decoding.
 pub fn decode_freewb(data: &[u8]) -> String {
     crate::dictnames::decode_freewb(data)
+}
+
+/// v6.6.910: `DictLookup.looksLikeWordColumn` — column-name heuristic.
+pub fn dict_looks_like_word_column(col: &str) -> bool {
+    crate::dictnames::looks_like_word_column(col)
 }
 
 pub fn speed_note(n: i32, now: i64) -> bool {
@@ -644,6 +660,11 @@ pub fn swipe_resolve_actions(
         i += 2;
     }
     Some(crate::swipe::resolve_actions(builtin, group, key, per_key, &pairs).to_vec())
+}
+
+/// v6.6.910: `SwipeConfig.allKeys` — unique glyph keys across all pages.
+pub fn swipe_all_keys(pages: i32, expanded: bool) -> Vec<String> {
+    crate::swipe::all_keys(pages, expanded)
 }
 
 /// v4.1.15: WubiInputMethod pure text helpers.

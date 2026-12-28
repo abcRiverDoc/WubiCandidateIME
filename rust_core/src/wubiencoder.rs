@@ -13,6 +13,23 @@
 //!   len 4 -> [char0, char1, char2, lastChar]
 //! An empty string means "no full code for that character" (Java `null`).
 
+/// v6.6.910: Java `WubiEncoder.diagnose` — human-readable reason when
+/// encoding fails. `codes` is one entry per character (`None`/empty = the
+/// character has no full code in the table).
+pub fn diagnose(chars: &[char], codes: &[Option<String>]) -> String {
+    if chars.is_empty() {
+        return "词条为空".to_string();
+    }
+    if let Some(i) = codes.iter().position(|c| c.as_deref().map_or(true, |s| s.is_empty())) {
+        return format!(
+            "第 {} 个字「{}」在单字码表里没有全码，请手动填编码",
+            i + 1,
+            chars[i]
+        );
+    }
+    "构词码不足（需要至少两码的单字）".to_string()
+}
+
 pub fn encode(codes: &[String]) -> String {
     let n = codes.len();
     if n == 0 {
@@ -63,6 +80,20 @@ mod tests {
 
     fn v(items: &[&str]) -> Vec<String> {
         items.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn diagnose_reports_empty_missing_and_short() {
+        assert_eq!(diagnose(&[], &[]), "词条为空");
+        let chars = vec!['中', '国'];
+        assert_eq!(
+            diagnose(&chars, &[Some("khk".to_string()), None]),
+            "第 2 个字「国」在单字码表里没有全码，请手动填编码"
+        );
+        assert_eq!(
+            diagnose(&chars, &[Some("khk".to_string()), Some("lgyi".to_string())]),
+            "构词码不足（需要至少两码的单字）"
+        );
     }
 
     #[test]

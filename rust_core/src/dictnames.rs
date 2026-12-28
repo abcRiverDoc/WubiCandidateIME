@@ -137,6 +137,21 @@ mod tests {
     }
 }
 
+/// v6.6.910: `DictLookup.looksLikeWordColumn` — does a SQLite column name
+/// look like the headword/word column (case-insensitive exact set or
+/// contains "word")?
+pub fn looks_like_word_column(col: &str) -> bool {
+    let c = col.to_lowercase();
+    const NAMES: &[&str] = &[
+        "word", "词", "词条", "词语", "term", "text", "title",
+        "headword", "ci", "key", "name", "条目", "汉字", "字",
+    ];
+    if NAMES.iter().any(|n| *n == c) {
+        return true;
+    }
+    c.contains("word")
+}
+
 /// v6.6.908: `DictLookup.decodeFreewb` — Freewb Dict 2.0 BLOB payload to
 /// display text. Decodes UTF-16LE code units XOR 0x18, drops `\r`, strips a
 /// leading first-line header ("\n...") and flattens `\n` to a space.
@@ -175,6 +190,15 @@ mod freewb_tests {
         }
         v
     }
+    #[test]
+    fn looks_like_word_column_matches_names() {
+        assert!(looks_like_word_column("Word"));
+        assert!(looks_like_word_column("headword"));
+        assert!(looks_like_word_column("词条"));
+        assert!(!looks_like_word_column("content"));
+        assert!(!looks_like_word_column("code"));
+    }
+
     #[test]
     fn decode_freewb_strips_header_and_flattens_newlines() {
         assert_eq!(decode_freewb(&enc("词条")), "词条");

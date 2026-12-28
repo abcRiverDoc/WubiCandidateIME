@@ -320,3 +320,39 @@ mod tests {
         );
     }
 }
+
+/// v6.6.910: `SwipeConfig.allKeys` — every plain one-character glyph key
+/// across all pages, in first-seen order, deduplicated. Built from the
+/// KeyLayouts grids so callers never need to walk Android Views.
+pub fn all_keys(pages: i32, expanded: bool) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for p in 0..pages {
+        for row in crate::keylayout::rows_for_page(p, expanded) {
+            for k in row.iter() {
+                if k.starts_with('@') || k.chars().count() != 1 {
+                    continue;
+                }
+                if !out.iter().any(|x| x == k) {
+                    out.push((*k).to_string());
+                }
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod all_keys_tests {
+    use super::*;
+    #[test]
+    fn all_keys_unique_and_no_directives() {
+        let keys = all_keys(6, false);
+        assert!(keys.contains(&"q".to_string()));
+        assert!(keys.contains(&"1".to_string()));
+        assert!(!keys.iter().any(|k| k.starts_with('@')));
+        let mut seen = keys.clone();
+        seen.sort();
+        seen.dedup();
+        assert_eq!(seen.len(), keys.len());
+    }
+}
