@@ -531,6 +531,18 @@ public final class NativeCore {
         try { return nativeSciEval(expr, deg); } catch (Throwable ignored) { return null; }
     }
 
+    /** v6.6.907: `SciEngine.needsSci` — pure-Rust scan (no Java fallback). */
+    public static boolean sciNeeds(String expr) {
+        if (!ensureLoaded() || expr == null) return false;
+        try { return nativeSciNeeds(expr); } catch (Throwable ignored) { return false; }
+    }
+
+    /** v6.6.907: `SciEngine.isSciExprChar` — pure-Rust charset test. */
+    public static boolean sciIsExprChar(char c) {
+        if (!ensureLoaded()) return false;
+        try { return nativeSciIsExprChar(c); } catch (Throwable ignored) { return false; }
+    }
+
     public static String[] amountCandidates(String digits) {
         if (!ensureLoaded() || digits == null) return null;
         try { return nativeAmountCandidates(digits); } catch (Throwable ignored) { return null; }
@@ -1155,6 +1167,8 @@ public final class NativeCore {
     private static native String[] nativeCalcEvalTail(String before);
     private static native String[] nativeCalcEvalTailDeg(String before, boolean deg);
     private static native String nativeSciEval(String expr, boolean deg);
+    private static native boolean nativeSciNeeds(String expr);
+    private static native boolean nativeSciIsExprChar(char c);
     private static native String[] nativeAmountCandidates(String digits);
     private static native String nativeAmountChinese(String digits, boolean upper);
     private static native String nativeSimpConvert(String text);

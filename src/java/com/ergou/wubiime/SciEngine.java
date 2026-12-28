@@ -18,25 +18,17 @@ public final class SciEngine {
     private SciEngine() {
     }
 
-    /** True when the expression contains a token only the scientific engine handles. */
+    /** True when the expression contains a token only the scientific engine
+     *  handles. v6.6.907: delegates to rust_core/src/sci.rs::needs_sci. */
     static boolean needsSci(String expr) {
         if (expr == null) return false;
-        for (int i = 0; i < expr.length(); i++) {
-            char c = expr.charAt(i);
-            if (c == '^' || c == '!' || c == '(' || c == ')' || c == '√' || c == 'π'
-                    || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
-                return true;
-            }
-        }
-        return false;
+        return NativeCore.sciNeeds(expr);
     }
 
-    /** Characters that may belong to a scientific expression (tail scanning). */
+    /** Characters that may belong to a scientific expression (tail scanning).
+     *  v6.6.907: delegates to rust_core/src/sci.rs::is_sci_expr_char. */
     static boolean isSciExprChar(char c) {
-        return (c >= '0' && c <= '9') || c == '.' || c == '+' || c == '-'
-                || c == '×' || c == '÷' || c == '%' || c == '*' || c == '/' || c == '^'
-                || c == '!' || c == '(' || c == ')' || c == '√' || c == 'π'
-                || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+        return NativeCore.sciIsExprChar(c);
     }
 
     /**

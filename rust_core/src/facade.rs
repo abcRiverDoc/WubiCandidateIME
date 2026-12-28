@@ -237,6 +237,18 @@ pub fn sci_eval(expr: &str, deg: bool) -> Option<String> {
     crate::sci::evaluate_sci(expr, deg)
 }
 
+/// v6.6.907: `SciEngine.needsSci` — does the expression need the scientific
+/// engine (any ^ ! ( ) √ π or ASCII letter)?
+pub fn sci_needs(expr: &str) -> bool {
+    crate::sci::needs_sci(&expr.chars().collect::<Vec<_>>())
+}
+
+/// v6.6.907: `SciEngine.isSciExprChar` — characters that may belong to a
+/// scientific expression during tail scanning.
+pub fn sci_is_expr_char(c: char) -> bool {
+    crate::sci::is_sci_expr_char(c)
+}
+
 /// Digit string -> candidate list (upper / upper+元整 / lower / original).
 pub fn amount_candidates(digits: &str) -> Vec<String> {
     crate::amount::candidates(Some(digits))

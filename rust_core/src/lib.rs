@@ -334,7 +334,7 @@ mod bridge {
     // / state / cache types are visible here any more — JNI just marshals
     // Java values in/out of `crate::facade`.
     use jni::objects::{JByteArray, JClass, JObject, JObjectArray, JPrimitiveArray, JString};
-    use jni::sys::{jboolean, jbyteArray, jfloat, jint, jintArray, jlong, jobjectArray, jsize, jstring, JNI_FALSE, JNI_TRUE};
+    use jni::sys::{jboolean, jbyteArray, jchar, jfloat, jint, jintArray, jlong, jobjectArray, jsize, jstring, JNI_FALSE, JNI_TRUE};
     use jni::JNIEnv;
 
     #[inline]
@@ -723,6 +723,45 @@ mod bridge {
             }
         }
         arr.into_raw() as jobjectArray
+    }
+
+    /// v6.6.907: Java `SciEngine.needsSci` (pure-Rust scan).
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeSciNeeds<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        expr: JString<'local>,
+    ) -> jboolean {
+        let e: String = match env.get_string(&expr) {
+            Ok(s) => s.into(),
+            Err(_) => {
+                clear(&mut env);
+                return JNI_FALSE;
+            }
+        };
+        if guarded(|| crate::facade::sci_needs(&e), false) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
+    }
+
+    /// v6.6.907: Java `SciEngine.isSciExprChar` (single UTF-16 unit).
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeSciIsExprChar<'local>(
+        mut env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        c: jchar,
+    ) -> jboolean {
+        let ch = match char::from_u32(c as u32) {
+            Some(v) => v,
+            None => return JNI_FALSE,
+        };
+        if guarded(|| crate::facade::sci_is_expr_char(ch), false) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
     }
 
     /// Java `CalcEngine.evaluate`: result string or null.

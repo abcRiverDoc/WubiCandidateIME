@@ -840,6 +840,11 @@ def build(root, out_apk, ai_mode="auto"):
     run([sys.executable, os.path.join(root, "tools",
                                       "check_zhuyin_guide.py")], env=t.env)
 
+    # Pre-build gate #123 (v6.6.907): Rust shared-helper unification
+    # (java_compat + GlobalSlot + deg-aware calc tail in Rust).
+    run([sys.executable, os.path.join(root, "tools",
+                                      "check_rust_shared_helpers.py")], env=t.env)
+
     # Keep the Rust index in lockstep with the built-in code table. It is a
     # derived asset: regenerating here prevents a stale index ever shipping.
     idx = os.path.join(asset_dir, "wubi_index.bin")
