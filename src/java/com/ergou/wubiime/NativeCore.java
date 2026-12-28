@@ -942,6 +942,14 @@ public final class NativeCore {
     }
 
     // ---- v4.1.20: KeySkin colour maths -----------------------------------
+    /** v6.6.913: `KeySkin.gradientColorAt` — fixed 10-slot memo lookup in Rust. */
+    public static int keySkinGradientColor(int theme, int level, float position) {
+        try {
+            if (!ensureLoaded()) return 0;
+            return nativeKeySkinGradientColor(theme, level, position);
+        } catch (Throwable ignored) { return 0; }
+    }
+
     public static int keySkinKeyGlyph(int theme, float position, int level) {
         try {
             if (!ensureLoaded()) return 0;
@@ -1223,6 +1231,7 @@ public final class NativeCore {
                                                    int availDp, float wantedSp);
     private static native float nativeGlyphFitBaseline(float centreY, float ascent, float descent);
     private static native int nativeKeySkinKeyGlyph(int theme, float position, int level);
+    private static native int nativeKeySkinGradientColor(int theme, int level, float position);
     private static native int nativeKeySkinCandidateGlyph(int theme, float position, int level);
     private static native int[] nativeKeySkinGradientRamp(int theme, float position, int level);
     private static native int nativeKeySkinManipulate(int color, float factor);
@@ -1433,6 +1442,22 @@ public final class NativeCore {
         } catch (Throwable ignored) { return fixedPx; }
     }
 
+    /** v6.6.913: `WubiInputMethod.fixedHeadroomPx` — 60% cap, 80dp floor. */
+    public static int followFixedHeadroom(int presetDp, int screenHLive, int dp80) {
+        if (!ensureLoaded()) return dp80;
+        try {
+            return nativeFollowFixedHeadroom(presetDp, screenHLive, dp80);
+        } catch (Throwable ignored) { return dp80; }
+    }
+
+    /** v6.6.913: `WubiInputMethod.panelHeadroomPx` — panel+raise, capped, 16dp floor. */
+    public static int followPanelHeadroom(int panelH, int raisePx, int physicalCapPx, int dp16) {
+        if (!ensureLoaded()) return dp16;
+        try {
+            return nativeFollowPanelHeadroom(panelH, raisePx, physicalCapPx, dp16);
+        } catch (Throwable ignored) { return dp16; }
+    }
+
     public static int followPhysicalCap(int screenHpx, int screenHLive, int keyboardHpx,
                                         int dp24, boolean compact, int dp72, int fixedPx) {
         try {
@@ -1485,6 +1510,30 @@ public final class NativeCore {
                 pos = start + len;
             }
         } catch (Throwable ignored) { }
+    }
+
+    /** v6.6.913: `FlexCandidateView.vpadDp` — folded vpad (12dp floor). */
+    public static int candCellVpadDp(int baseVpadDp, float displayScale) {
+        if (!ensureLoaded()) return 12;
+        try {
+            return nativeCandCellVpadDp(baseVpadDp, displayScale);
+        } catch (Throwable ignored) { return 12; }
+    }
+
+    /** v6.6.913: `FlexCandidateView.lineHeightDp` — size*1.4 floor vs measured. */
+    public static int candLineHeightDp(float sizeSp, int measuredDp) {
+        if (!ensureLoaded()) return measuredDp;
+        try {
+            return nativeCandLineHeightDp(sizeSp, measuredDp);
+        } catch (Throwable ignored) { return measuredDp; }
+    }
+
+    /** v6.6.913: `FlexCandidateView.rowHeightDp` — row total (24dp floor). */
+    public static int candRowHeightDp(int lineDp, int vpadDp, int marginDp, int dp24) {
+        if (!ensureLoaded()) return dp24;
+        try {
+            return nativeCandRowHeightDp(lineDp, vpadDp, marginDp, dp24);
+        } catch (Throwable ignored) { return dp24; }
     }
 
     public static float candFitFactor(float vw) {
@@ -1791,12 +1840,17 @@ public final class NativeCore {
             int physicalCap);
     private static native int nativeFollowPhysicalCap(int screenHpx, int screenHLive,
             int keyboardHpx, int dp24, boolean compact, int dp72, int fixedPx);
+    private static native int nativeFollowFixedHeadroom(int presetDp, int screenHLive, int dp80);
+    private static native int nativeFollowPanelHeadroom(int panelH, int raisePx, int physicalCapPx, int dp16);
     private static native boolean nativeFollowCompactDisplay(int screenHpx, int keyboardHpx,
             int dp700);
     private static native int nativeFollowCardAlpha(float top, float safeTop, float h,
             float kbTop);
     private static native byte[] nativeCandChipBatch(String[] texts);
     private static native float nativeCandFitFactor(float vw);
+    private static native int nativeCandCellVpadDp(int baseVpadDp, float displayScale);
+    private static native int nativeCandLineHeightDp(float sizeSp, int measuredDp);
+    private static native int nativeCandRowHeightDp(int lineDp, int vpadDp, int marginDp, int dp24);
     private static native int[] nativeCandFlowGrid(int[] cells, int paddingLeft,
             int paddingTop, int paddingRight, int paddingBottom, int width, int maxColumns,
             boolean topTight, int minContentHeight);

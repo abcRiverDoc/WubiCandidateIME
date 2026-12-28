@@ -756,6 +756,16 @@ pub fn glyph_fit_baseline(centre_y: f32, ascent: f32, descent: f32) -> Option<f3
 }
 
 /// v4.1.20: KeySkin colour maths (pure floats / ARGB ints).
+/// v6.6.913: `KeySkin.gradientColorAt` fixed-slot memo lookup (10 slots,
+/// reset on theme/level change; off-grid computed directly).
+pub fn keyskin_gradient_color(theme: i32, level: i32, position: f32) -> i32 {
+    static SLOTS: std::sync::OnceLock<std::sync::Mutex<crate::keyskin::GradientSlots>> =
+        std::sync::OnceLock::new();
+    let m = SLOTS.get_or_init(|| std::sync::Mutex::new(crate::keyskin::GradientSlots::new()));
+    let mut g = m.lock().unwrap_or_else(|e| e.into_inner());
+    g.color(theme, level, position)
+}
+
 pub fn keyskin_key_glyph(theme: i32, position: f32, level: i32) -> Option<i32> {
     Some(crate::keyskin::key_glyph_color(theme, position, level))
 }
@@ -1177,6 +1187,16 @@ pub fn follow_physical_cap(
     )
 }
 
+/// v6.6.913: `WubiInputMethod.fixedHeadroomPx` — preset capped at 60%, 80dp floor.
+pub fn follow_fixed_headroom(preset_dp: i32, screen_h_live: i32, dp80: i32) -> i32 {
+    crate::followlayout::fixed_headroom_px(preset_dp, screen_h_live, dp80)
+}
+
+/// v6.6.913: `WubiInputMethod.panelHeadroomPx` — strip == panel + raise, capped.
+pub fn follow_panel_headroom(panel_h: i32, raise_px: i32, physical_cap_px: i32, dp16: i32) -> i32 {
+    crate::followlayout::panel_headroom_px(panel_h, raise_px, physical_cap_px, dp16)
+}
+
 pub fn follow_compact_display(screen_h_px: i32, keyboard_h_px: i32, dp700: i32) -> bool {
     crate::followlayout::compact_display(screen_h_px, keyboard_h_px, dp700)
 }
@@ -1187,6 +1207,21 @@ pub fn follow_card_alpha(top: f32, safe_top: f32, h: f32, kb_top: f32) -> i32 {
 
 /// v6.6.899: `FlexCandidateView.fitTextSize` stage 1 — size multiplier for a
 /// visual width. Single call kept for the cache-miss path.
+/// v6.6.913: `FlexCandidateView.vpadDp` — folded display scale, 12dp floor.
+pub fn cand_cell_vpad_dp(base_vpad_dp: i32, display_scale: f32) -> i32 {
+    crate::candlayout::cell_vpad_dp(base_vpad_dp, display_scale)
+}
+
+/// v6.6.913: `FlexCandidateView.lineHeightDp` — max(sizeSp*1.4 floor, measured).
+pub fn cand_line_height_dp(size_sp: f32, measured_dp: i32) -> i32 {
+    crate::candlayout::line_height_dp(size_sp, measured_dp)
+}
+
+/// v6.6.913: `FlexCandidateView.rowHeightDp` — one candidate row's height.
+pub fn cand_row_height_dp(line_dp: i32, vpad_dp: i32, margin_dp: i32, dp24: i32) -> i32 {
+    crate::candlayout::row_height_dp(line_dp, vpad_dp, margin_dp, dp24)
+}
+
 pub fn cand_fit_factor(vw: f32) -> f32 {
     crate::candlayout::fit_factor(vw)
 }

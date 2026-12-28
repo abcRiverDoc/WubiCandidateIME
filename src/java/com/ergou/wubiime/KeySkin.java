@@ -127,33 +127,15 @@ public final class KeySkin {
      *  lift light 0.56 -> 0.68 and the 0.72 cap to 0.88 so the words read
      *  bright instead of muddy on the coloured sphere. */
     public static int gradientColorAt(int theme, int level, float position) {
-        // v4.0.40: 键盘字母与候选拆成两套配色 —— 候选去球底后需要深色，
-        // 但键帽底色仍是浅色键帽，字母必须保持鲜亮的彩色。
-        // v4.0.52: 候选条每次刷新都会对 10 个固定档位 (slot%10)/9 反复做
-        // HSL→RGB（vivid() 里还有一次收敛循环）。档位只有 10 个定点值，
-        // 按「主题+亮度」整表缓存，热路径从算色变成查表。
-        float f = position * 9f;
-        int slot = Math.round(f);
-        if (slot >= 0 && slot <= 9 && Math.abs(f - slot) < 0.001f) {
-            if (theme != sSlotTheme || level != sSlotLevel) {
-                sSlotTheme = theme;
-                sSlotLevel = level;
-                for (int i = 0; i < 10; i++) sSlotColor[i] = 0;
-            }
-            int c = sSlotColor[slot];
-            if (c == 0) {
-                c = keyGlyphColor(theme, position, level);
-                sSlotColor[slot] = c;
-            }
-            return c;
-        }
+        // v6.6.913: the fixed 10-slot memo (rounded slot, |f-slot|<0.001,
+        // reset on theme/level change) lives in rust_core/src/keyskin.rs
+        // (`gradient_slot` + `GradientSlots` via NativeCore.keySkinGradientColor).
+        // 0 (impossible for an opaque ARGB colour) means the call failed ->
+        // compute directly, same as the old on-grid cache-miss path.
+        int c = NativeCore.keySkinGradientColor(theme, level, position);
+        if (c != 0) return c;
         return keyGlyphColor(theme, position, level);
     }
-
-    // v4.0.52: 10 个候选档位的取色缓存（0 表示未算）。
-    private static final int[] sSlotColor = new int[10];
-    private static int sSlotTheme = Integer.MIN_VALUE;
-    private static int sSlotLevel = Integer.MIN_VALUE;
 
     /** v4.0.40: 键帽字母的鲜亮色带（原 v4.0.32 的候选配方）。 */
     public static int keyGlyphColor(int theme, float position, int level) {

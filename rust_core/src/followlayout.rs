@@ -168,6 +168,33 @@ pub fn physical_headroom_cap(
     cap.max(floor)
 }
 
+/// v6.6.913: `WubiInputMethod.fixedHeadroomPx` — the user preset (px) capped
+/// at 60% of the live screen height, with an 80dp floor.
+pub fn fixed_headroom_px(preset_dp: i32, screen_h_live: i32, dp80: i32) -> i32 {
+    let cap = screen_h_live * 3 / 5;
+    let mut v = preset_dp;
+    if v > cap {
+        v = cap;
+    }
+    v.max(dp80)
+}
+
+/// v6.6.913: `WubiInputMethod.panelHeadroomPx` — the strip must equal the
+/// visible panel height (plus a raise when the lookup panel is open), capped
+/// by the physical headroom and floored at 16dp.
+pub fn panel_headroom_px(
+    panel_h: i32,
+    raise_px: i32,
+    physical_cap_px: i32,
+    dp16: i32,
+) -> i32 {
+    let mut want = panel_h.max(0) + raise_px.max(0);
+    if want > physical_cap_px {
+        want = physical_cap_px;
+    }
+    want.max(dp16)
+}
+
 /// `WubiInputMethod.updateAutoHeadroom` legacy (caret-following) strip:
 /// the headroom needed to place the card's bottom just above the caret,
 /// clamped to `[min, max]`.
@@ -343,5 +370,22 @@ mod tests {
         assert_eq!(card_alpha_for_edge(0.0, 0.0, 400.0, 1300.0), 255);
         // zero height card -> full alpha
         assert_eq!(card_alpha_for_edge(0.0, 200.0, 0.0, 1300.0), 255);
+    }
+}
+
+#[cfg(test)]
+mod panel_headroom_tests {
+    use super::*;
+
+    #[test]
+    fn fixed_and_panel_headroom() {
+        assert_eq!(fixed_headroom_px(320, 1000, 80), 320);
+        assert_eq!(fixed_headroom_px(900, 1000, 80), 600, "60% cap");
+        assert_eq!(fixed_headroom_px(10, 1000, 80), 80, "80dp floor");
+        assert_eq!(panel_headroom_px(300, 0, 900, 16), 300);
+        assert_eq!(panel_headroom_px(300, 32, 900, 16), 332, "lookup raise");
+        assert_eq!(panel_headroom_px(1000, 0, 900, 16), 900, "physical cap");
+        assert_eq!(panel_headroom_px(0, 0, 900, 16), 16, "16dp floor");
+        assert_eq!(panel_headroom_px(-5, 0, 900, 16), 16);
     }
 }

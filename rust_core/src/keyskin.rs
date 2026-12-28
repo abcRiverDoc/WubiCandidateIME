@@ -383,3 +383,95 @@ mod tests {
         assert_eq!(skeuo_base_color(1, true, 0.0, true), blend(a(0xFFCFD9E2), a(0xFF64788C), 0.45));
     }
 }
+
+/// v6.6.913: `KeySkin.gradientColorAt(theme, level, position)` — fixed 10
+/// slots (slot = round(position*9), exact when |position*9 - slot| < 0.001).
+/// Returns `Some(slot)` for a memoised slot, `None` for off-grid positions.
+pub fn gradient_slot(position: f32) -> Option<usize> {
+    let f = position * 9.0f32;
+    let slot = (f + 0.5f32).floor() as i32;
+    if (0..=9).contains(&slot) && (f - slot as f32).abs() < 0.001f32 {
+        Some(slot as usize)
+    } else {
+        None
+    }
+}
+
+/// v6.6.913: 10-slot gradient colour memo keyed by (theme, level), the
+/// state `KeySkin.gradientColorAt` used to hand-roll with static arrays.
+/// A 0 entry means "not computed yet" (impossible for an opaque colour).
+pub struct GradientSlots {
+    theme: i32,
+    level: i32,
+    colors: [i32; 10],
+}
+
+impl GradientSlots {
+    pub const fn new() -> Self {
+        GradientSlots {
+            theme: i32::MIN,
+            level: i32::MIN,
+            colors: [0; 10],
+        }
+    }
+
+    /// Look up (or compute and memoise) the colour for `position` on the
+    /// fixed slot grid. Off-grid positions are computed directly, never cached.
+    pub fn color(&mut self, theme: i32, level: i32, position: f32) -> i32 {
+        if let Some(slot) = gradient_slot(position) {
+            if theme != self.theme || level != self.level {
+                self.theme = theme;
+                self.level = level;
+                self.colors = [0; 10];
+            }
+            let c = self.colors[slot];
+            if c == 0 {
+                let v = key_glyph_color(theme, position, level);
+                self.colors[slot] = v;
+                return v;
+            }
+            return c;
+        }
+        key_glyph_color(theme, position, level)
+    }
+}
+
+impl Default for GradientSlots {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod gradient_slot_tests {
+    use super::*;
+
+    #[test]
+    fn gradient_slot_grid_and_memo() {
+        assert_eq!(gradient_slot(0.0), Some(0));
+        assert_eq!(gradient_slot(1.0), Some(9));
+        assert_eq!(gradient_slot(1.0 / 9.0), Some(1));
+        assert_eq!(gradient_slot(0.5), None);
+        assert_eq!(gradient_slot(-0.5), None);
+        assert_eq!(gradient_slot(1.5), None);
+
+        let mut m = GradientSlots::new();
+        let c0 = m.color(0, 1, 0.0);
+        assert_eq!(c0, key_glyph_color(0, 0.0, 1));
+        let c9 = m.color(0, 1, 1.0);
+        assert_eq!(c9, key_glyph_color(0, 1.0, 1));
+        // same key -> memoised (same value)
+        assert_eq!(m.color(0, 1, 0.0), c0);
+        // theme change drops the whole table
+        let other = m.color(3, 1, 0.0);
+        assert_eq!(other, key_glyph_color(3, 0.0, 1));
+        assert_ne!(other, c0);
+        // level change also resets
+        let lvl = m.color(3, 2, 0.0);
+        assert_eq!(lvl, key_glyph_color(3, 0.0, 2));
+        // off-grid falls through, not cached
+        let off = m.color(3, 2, 0.5);
+        assert_eq!(off, key_glyph_color(3, 0.5, 2));
+        assert_eq!(m.color(3, 2, 0.5), off);
+    }
+}

@@ -117,8 +117,16 @@ def main():
 
     # --- fixedHeadroomPx is display-size bound, no keyboard/caret ---
     fx = method_body(s, "private int fixedHeadroomPx() {")
-    ok('fillLiveSize();' in fx and 'liveSize[1] * 3 / 5' in fx,
+    # v6.6.913: the 60% display-height self-cap moved into Rust
+    # (followlayout::fixed_headroom_px); the Java body only resolves the
+    # user preset (px) and passes liveSize[1].
+    ok('fillLiveSize();' in fx
+       and 'NativeCore.followFixedHeadroom(preset, liveSize[1], dp(80))' in fx,
        "fixedHeadroomPx self-caps against physical display size")
+    fl = open(os.path.join(ROOT, "rust_core", "src", "followlayout.rs"),
+              encoding="utf-8").read()
+    ok("let cap = screen_h_live * 3 / 5;" in fl,
+       "Rust fixed_headroom_px keeps the 60% cap of live screen height")
     ok('keyboardHpx' not in fx and 'cursorScreenY' not in fx,
        "fixedHeadroomPx is independent of keyboard height and caret")
 

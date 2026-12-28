@@ -278,3 +278,43 @@ mod tests {
         assert_eq!(g.used_h, 24);
     }
 }
+
+/// v6.6.913: `FlexCandidateView.vpadDp` — cell vertical padding (dp) scaled
+/// by the folded display factor, floored at 12dp.
+pub fn cell_vpad_dp(base_vpad_dp: i32, display_scale: f32) -> i32 {
+    let scaled = (base_vpad_dp as f32 * display_scale).round() as i32;
+    scaled.max(12)
+}
+
+/// v6.6.913: `FlexCandidateView.lineHeightDp` — text line height (dp) from
+/// the resolved font size, `roundDown(sizeSp * 1.4)`, lifted by measured
+/// font metrics when the custom typeface is taller.
+pub fn line_height_dp(size_sp: f32, measured_dp: i32) -> i32 {
+    let fallback = (size_sp * 1.4f32) as i32;
+    fallback.max(measured_dp)
+}
+
+/// v6.6.913: `FlexCandidateView.rowHeightDp` — total height of one candidate
+/// row (dp): line + vpad*2 + margin*2 + 4 spare, with a 24dp floor.
+pub fn row_height_dp(line_dp: i32, vpad_dp: i32, margin_dp: i32, dp24: i32) -> i32 {
+    let h = line_dp + vpad_dp * 2 + margin_dp * 2 + 4;
+    h.max(dp24)
+}
+
+#[cfg(test)]
+mod geometry_tests {
+    use super::*;
+
+    #[test]
+    fn candidate_row_geometry() {
+        assert_eq!(cell_vpad_dp(18, 1.0), 18);
+        assert_eq!(cell_vpad_dp(18, 0.72), 13);
+        assert_eq!(cell_vpad_dp(14, 0.5), 12, "12dp floor");
+        assert_eq!(line_height_dp(28.0, 0), 39);
+        assert_eq!(line_height_dp(28.0, 52), 52, "measured metrics win");
+        assert_eq!(line_height_dp(16.0, 10), 22);
+        assert_eq!(row_height_dp(39, 18, 4, 24), 39 + 36 + 8 + 4);
+        assert_eq!(row_height_dp(0, 0, 0, 24), 24, "24dp floor");
+        assert_eq!(row_height_dp(5, 1, 1, 24), 24);
+    }
+}

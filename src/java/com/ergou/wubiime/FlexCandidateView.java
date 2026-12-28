@@ -177,8 +177,10 @@ public class FlexCandidateView extends ViewGroup {
 
     /** v4.0.16: 候选球上下内边距（dp），随折叠形态缩放。外屏缩小、内屏基准。 */
     private int vpadDp() {
-        return Math.max(12,
-                Math.round(CELL_VPAD_DP * CandidateStyle.displayScale(ctx)));
+        // v6.6.913: scale + 12dp floor live in Rust
+        // (candlayout::cell_vpad_dp via NativeCore.candCellVpadDp).
+        return NativeCore.candCellVpadDp(CELL_VPAD_DP,
+                CandidateStyle.displayScale(ctx));
     }
 
     /**
@@ -190,11 +192,10 @@ public class FlexCandidateView extends ViewGroup {
      * 第二行（候选 4/5/6）仍被裁。加 +4 余量防四舍五入裁边。
      */
     public int rowHeightDp() {
-        int line = lineHeightDp();
-        int h = line + vpadDp() * 2 + CELL_MARGIN_DP * 2 + 4;
-        // v4.0.21: 借鉴青简 QingjianNonNegativeHeight —— 空候选 / 异常字号
-        // 配置下也给出合法正行高，宿主按它算 headroom 时不会出现 0 或负值。
-        return Math.max(dp(24), h);
+        // v6.6.913: line + vpad*2 + margin*2 + 4, 24dp floor — Rust
+        // (`candlayout::row_height_dp` via NativeCore.candRowHeightDp).
+        return NativeCore.candRowHeightDp(lineHeightDp(), vpadDp(),
+                CELL_MARGIN_DP, dp(24));
     }
 
     /** P1-4: content + typography signature for the floating card metrics cache. */
@@ -224,7 +225,9 @@ public class FlexCandidateView extends ViewGroup {
 
     private int lineHeightDp() {
         float sizeSp = CandidateStyle.textSize(ctx);
-        int fallback = (int) (sizeSp * 1.4f);
+        // v6.6.913: the floor itself lives in Rust (candlayout::line_height_dp);
+        // the measured branch below only lifts it when the font is taller.
+        int fallback = NativeCore.candLineHeightDp(sizeSp, 0);
         Typeface tf = CandidateStyle.typeface(ctx);
         DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
         float sd = dm.scaledDensity > 0 ? dm.scaledDensity : density;
@@ -243,7 +246,7 @@ public class FlexCandidateView extends ViewGroup {
                     Paint.FontMetricsInt fm = p.getFontMetricsInt();
                     if (fm != null && fm.bottom > fm.top) {
                         int measured = Math.round((fm.bottom - fm.top) / sd);
-                        result = Math.max(fallback, measured);
+                        result = NativeCore.candLineHeightDp(sizeSp, measured);
                     }
                 }
             } catch (Exception ignored) {

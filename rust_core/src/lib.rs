@@ -2587,6 +2587,21 @@ mod bridge {
         .unwrap_or(0)
     }
 
+    /// v6.6.913: `KeySkin.gradientColorAt` — fixed 10-slot memo colour lookup.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeKeySkinGradientColor<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        theme: jint,
+        level: jint,
+        position: jfloat,
+    ) -> jint {
+        guarded(
+            || crate::facade::keyskin_gradient_color(theme as i32, level as i32, position),
+            0,
+        ) as jint
+    }
+
     #[no_mangle]
     pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeKeySkinCandidateGlyph<'local>(
         _env: JNIEnv<'local>,
@@ -3222,6 +3237,40 @@ mod bridge {
         )
     }
 
+    /// v6.6.913: `WubiInputMethod.fixedHeadroomPx` — 60% cap, 80dp floor.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeFollowFixedHeadroom<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        preset_dp: jint,
+        screen_h_live: jint,
+        dp80: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::follow_fixed_headroom(
+                preset_dp as i32, screen_h_live as i32, dp80 as i32),
+            dp80 as i32,
+        ) as jint
+    }
+
+    /// v6.6.913: `WubiInputMethod.panelHeadroomPx` — panel + raise, capped at
+    /// the physical headroom, floored at 16dp.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeFollowPanelHeadroom<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        panel_h: jint,
+        raise_px: jint,
+        physical_cap_px: jint,
+        dp16: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::follow_panel_headroom(
+                panel_h as i32, raise_px as i32, physical_cap_px as i32, dp16 as i32),
+            dp16 as i32,
+        ) as jint
+    }
+
     #[no_mangle]
     pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeFollowCompactDisplay<'local>(
         _env: JNIEnv<'local>,
@@ -3252,6 +3301,51 @@ mod bridge {
 
 
 
+
+    /// v6.6.913: `FlexCandidateView.vpadDp` — folded vpad with 12dp floor.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeCandCellVpadDp<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        base_vpad_dp: jint,
+        display_scale: jfloat,
+    ) -> jint {
+        guarded(
+            || crate::facade::cand_cell_vpad_dp(base_vpad_dp as i32, display_scale),
+            12,
+        ) as jint
+    }
+
+    /// v6.6.913: `FlexCandidateView.lineHeightDp` — size*1.4 floor vs measured.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeCandLineHeightDp<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        size_sp: jfloat,
+        measured_dp: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::cand_line_height_dp(size_sp, measured_dp as i32),
+            measured_dp as i32,
+        ) as jint
+    }
+
+    /// v6.6.913: `FlexCandidateView.rowHeightDp` — row total, 24dp floor.
+    #[no_mangle]
+    pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeCandRowHeightDp<'local>(
+        _env: JNIEnv<'local>,
+        _class: JClass<'local>,
+        line_dp: jint,
+        vpad_dp: jint,
+        margin_dp: jint,
+        dp24: jint,
+    ) -> jint {
+        guarded(
+            || crate::facade::cand_row_height_dp(line_dp as i32, vpad_dp as i32,
+                                                 margin_dp as i32, dp24 as i32),
+            dp24 as i32,
+        ) as jint
+    }
 
     #[no_mangle]
     pub extern "system" fn Java_com_ergou_wubiime_NativeCore_nativeCandFitFactor<'local>(

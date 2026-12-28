@@ -1829,14 +1829,11 @@ public class WubiInputMethod extends InputMethodService
     }
 
     private int fixedHeadroomPx() {
-        int v = dp(uiPrefs().followHeadroomDp);
+        int preset = dp(uiPrefs().followHeadroomDp);
         fillLiveSize();
-        // v3.8.8: half-screen was too aggressive for the new 320/380dp
-        // presets -- they were silently clamped back down on a cover screen.
-        // 60% still leaves the keyboard and the host input field usable.
-        int cap = liveSize[1] * 3 / 5;
-        if (v > cap) v = cap;
-        return Math.max(dp(80), v);
+        // v3.8.8: 60% cap; v6.6.913: the clamp + 80dp floor live in Rust
+        // (followlayout::fixed_headroom_px via NativeCore.followFixedHeadroom).
+        return NativeCore.followFixedHeadroom(preset, liveSize[1], dp(80));
     }
 
     /**
@@ -2000,18 +1997,12 @@ public class WubiInputMethod extends InputMethodService
         // strip: when base was the larger term the panel still overlapped.
         // v4.0.31 tried base - (panelH - candH), which could collapse to 16dp
         // and cover the whole keyboard ("按下没反应").
-        int want = panelH;
-        // v4.0.60: 词典反查窗口再上移一点。面板容器顶端贴着 IME 窗口顶端，
-        // 多留 32dp headroom 等于把窗口顶（连同卡片）整体上移 32dp；键盘仍贴
-        // 窗口底、位置不变。硬上限用物理 headroom cap，绝不顶出屏幕。
-        if (lookupPanelOpen) {
-            want += dp(LOOKUP_PANEL_RAISE_DP);
-        }
-        // v4.0.85: the cap applies to EVERY panel now, not just the lookup one.
-        // A taller panel must never push the IME window top off-screen.
-        int cap = physicalHeadroomCapPx();
-        if (want > cap) want = cap;
-        return Math.max(dp(16), want);
+        // v4.0.60: lookup panel raises by LOOKUP_PANEL_RAISE_DP; v4.0.85:
+        // the physical headroom cap applies to every panel. v6.6.913: raise +
+        // cap + 16dp floor arithmetic lives in Rust (panel_headroom_px).
+        int raise = lookupPanelOpen ? dp(LOOKUP_PANEL_RAISE_DP) : 0;
+        return NativeCore.followPanelHeadroom(panelH, raise,
+                physicalHeadroomCapPx(), dp(16));
     }
 
     /** Resize the transparent strip and let the card re-place itself. */
