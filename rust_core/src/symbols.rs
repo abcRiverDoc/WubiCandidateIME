@@ -136,7 +136,7 @@ pub fn parse_symbols_flat(text: &str) -> Vec<String> {
 /// one parser output; the result is the same flat encoding Java reads back.
 pub fn merge_flat(dst: &[String], add: &[String]) -> Vec<String> {
     let mut map: Vec<(String, Vec<String>)> = Vec::new();
-    let mut load = |flat: &[String], map: &mut Vec<(String, Vec<String>)>| -> bool {
+    let load = |flat: &[String], map: &mut Vec<(String, Vec<String>)>| -> bool {
         let mut i = 0usize;
         while i + 1 < flat.len() {
             let key = flat[i].clone();

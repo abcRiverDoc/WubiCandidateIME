@@ -174,7 +174,7 @@ pub fn looks_sensitive_clip(s: &str) -> bool {
         let mut digits = 0i32;
         let mut letters = 0i32;
         for c in t.chars() {
-            if ('0'..='9').contains(&c) {
+            if c.is_ascii_digit() {
                 digits += 1;
             } else if c.is_ascii_alphabetic() {
                 letters += 1;
@@ -190,7 +190,7 @@ pub fn looks_sensitive_clip(s: &str) -> bool {
     // Java `t.split("[^0-9]+")`: every run of ASCII digits is a token.
     let mut run = 0usize;
     for c in t.chars() {
-        if ('0'..='9').contains(&c) {
+        if c.is_ascii_digit() {
             run += 1;
             if run >= 13 {
                 return true;

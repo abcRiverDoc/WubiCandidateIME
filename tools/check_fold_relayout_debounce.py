@@ -152,8 +152,9 @@ def main():
     print("== no字号/功能回归 ==")
     # v6.6.899: glyph math moved to rust_core/src/uiutil.rs.
     uu = read(os.path.join(ROOT, "rust_core", "src", "uiutil.rs"))
+    # v6.6.919: the 19..72 / 19..54 pairs are now `s.clamp(low, high)`.
     ok("s = row_base * 4.0 * scale;" in uu
-       and "if s > 54.0 {" in uu,
+       and "s.clamp(19.0, 54.0)" in uu,
        "folded 4x and unfolded 54sp letter budgets unchanged")
     ok("boolean symbolPageGlyph = kbPage == KeyLayouts.PAGE_SYMBOLS" in keymethod
        and "&& !canvasMode && !symbolPageGlyph;" in keymethod,

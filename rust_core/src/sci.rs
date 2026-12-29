@@ -140,11 +140,7 @@ impl<'a> Parser<'a> {
     /// term := power ((×|÷|%|*|/) power)*
     fn parse_term(&mut self) -> Option<f64> {
         let mut v = self.parse_power()?;
-        loop {
-            let c = match self.peek() {
-                Some(c) => c,
-                None => break,
-            };
+        while let Some(c) = self.peek() {
             match c {
                 '×' | '*' => {
                     self.pos += 1;

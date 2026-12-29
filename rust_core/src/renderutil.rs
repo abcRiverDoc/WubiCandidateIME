@@ -76,7 +76,7 @@ pub fn ball_pixels(n: i32) -> Vec<i32> {
                 * 0.12
                 * (1.0 - t * 0.80);
             l += (1.0 - l) * fres;
-            l = l.max(0.0).min(1.0);
+            l = l.clamp(0.0, 1.0);
             let g = (l * 255.0 + 0.5) as i32;
             px[y * n + x] = argb(255, g, g, g);
         }
@@ -119,7 +119,7 @@ pub fn shadow_pixels(n: i32) -> Vec<i32> {
             }
             for x in 0..w {
                 tmp[row + x] = acc / win;
-                let out = if x >= blur_r { x - blur_r } else { 0 };
+                let out = x.saturating_sub(blur_r);
                 let in_i = (x + blur_r + 1).min(w - 1);
                 if x + blur_r + 1 < w {
                     acc += mask[row + in_i] - mask[row + out];
@@ -138,7 +138,7 @@ pub fn shadow_pixels(n: i32) -> Vec<i32> {
             }
             for y in 0..w {
                 mask[y * w + x] = acc / win;
-                let out = if y >= blur_r { y - blur_r } else { 0 };
+                let out = y.saturating_sub(blur_r);
                 let in_i = (y + blur_r + 1).min(w - 1);
                 if y + blur_r + 1 < w {
                     acc += tmp[in_i * w + x] - tmp[out * w + x];

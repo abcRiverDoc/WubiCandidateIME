@@ -12,6 +12,7 @@
 //! The façade owns the cross-keystroke state that used to live in the bridge:
 //!   * the user-state snapshot + readiness flag,
 //!   * the state generation counter and the candidate cache.
+//!
 //! Because they move as one unit with the logic that uses them, the bridge no
 //! longer knows anything about cache keys, generations or state parsing.
 
@@ -117,10 +118,6 @@ pub fn candidates_ready() -> bool {
     STATE_READY.load(Ordering::Acquire) && crate::query::get_prefix().is_some()
 }
 
-/// Full candidate list as ONE encoded UTF-8 buffer (the wire format is a
-/// stable façade contract). `None` = caller MUST fall back to SQL/base.
-/// A cached hit returns the same `Arc` with no re-encoding.
-
 /// v6.6.899: `DictEngine.candidates` common/extended filter.
 /// Flat transport: returns `[kept0..keptN, "\x01", tail0..]`? Simpler: return
 /// kept and tail as two int arrays through a single flat i32 list with a
@@ -166,7 +163,7 @@ pub fn candidates(code: &str, common_only: bool, show_extended: bool)
     // costs one FNV pass over a 1-6 byte code and ZERO allocations. The exact
     // code is byte-compared inside the cache, so a hash collision is a miss,
     // never a wrong candidate list.
-    if let Some(hit) = { cache_map().get(gen, flags, code) } {
+    if let Some(hit) = cache_map().get(gen, flags, code) {
         return Some(hit);
     }
 
@@ -179,7 +176,7 @@ pub fn candidates(code: &str, common_only: bool, show_extended: bool)
             Err(e) => e.into_inner(),
         };
         let rows = crate::pipeline::assemble(
-            &idx, code, common_only, show_extended, &*guard)?;
+            &idx, code, common_only, show_extended, &guard)?;
         crate::encode_cands(&rows)
     };
     // v4.0.72: close the TOCTOU window. invalidate_cache() bumps the
@@ -1291,7 +1288,7 @@ pub fn cand_flow_grid(
     min_content_height: i32,
 ) -> Vec<i32> {
     let boxes: Vec<crate::candlayout::CellBox> = cells
-        .chunks_exact(6)
+        .as_chunks::<6>().0.iter()
         .map(|c| crate::candlayout::CellBox {
             w: c[0],
             h: c[1],
@@ -1434,10 +1431,7 @@ pub fn ui_job_admit(pending: i32, max_pending: i32) -> bool {
 }
 
 pub fn ui_clip_accept(text_len: i32, min_len: i32, max_len: i32) -> i32 {
-    match crate::uiutil::clip_accept(text_len, min_len, max_len) {
-        Some(v) => v,
-        None => -1,
-    }
+    crate::uiutil::clip_accept(text_len, min_len, max_len).unwrap_or(-1)
 }
 
 pub fn ui_clip_evict_count(len_before: i32, capacity: i32) -> i32 {

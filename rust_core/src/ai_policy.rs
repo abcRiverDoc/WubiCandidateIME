@@ -202,7 +202,7 @@ pub fn is_time_sensitive(text: &str) -> bool {
 /// Coarse time-of-day bucket (stable across minutes so the cache does not
 /// thrash on every keystroke).
 pub fn time_bucket(hour: i32) -> &'static str {
-    let h = ((hour % 24) + 24) % 24;
+    let h = hour.rem_euclid(24);
     if h < 6 {
         "凌晨"
     } else if h < 12 {
@@ -306,22 +306,22 @@ pub fn signature_rich(
 /// Detect an explicit full date ("YYYY年M月D日", "YYYY-MM-DD", "YYYY/MM/DD")
 /// that differs from today's `date` and was not already mentioned in 前文.
 fn parse_date_token(token: &str) -> Option<(u32, u32, u32)> {
-    let parts: Vec<&str>;
-    if token.contains('年') && token.contains('月') {
-        parts = token.split(|c| c == '年' || c == '月' || c == '日').collect();
+    
+    let parts: Vec<&str> = if token.contains('年') && token.contains('月') {
+        token.split(['年', '月', '日']).collect()
     } else if token.contains('-') || token.contains('/') {
         let sep = if token.contains('-') { '-' } else { '/' };
-        parts = token.split(sep).collect();
+        token.split(sep).collect()
     } else {
         return None;
-    }
+    };
     if parts.len() < 3 {
         return None;
     }
     let y = parts[0].parse::<u32>().ok()?;
     let m = parts[1].parse::<u32>().ok()?;
     let d = parts[2].chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse::<u32>().ok()?;
-    if y >= 1900 && y <= 2100 && (1..=12).contains(&m) && (1..=31).contains(&d) {
+    if (1900..=2100).contains(&y) && (1..=12).contains(&m) && (1..=31).contains(&d) {
         Some((y, m, d))
     } else {
         None
@@ -339,23 +339,23 @@ fn has_foreign_date(text: &str, date: &str, context: &str) -> bool {
             continue;
         }
         let sep = chars.get(i + 4).copied().unwrap_or(' ');
-        let token;
-        if sep == '年' {
+        
+        let token = if sep == '年' {
             let tail: String = chars[i + 4..]
                 .iter()
                 .copied()
                 .take_while(|&c| c.is_ascii_digit() || c == '年' || c == '月' || c == '日')
                 .collect();
-            token = format!("{}{}", chars[i..i + 4].iter().collect::<String>(), tail);
+            format!("{}{}", chars[i..i + 4].iter().collect::<String>(), tail)
         } else if sep == '-' || sep == '/' {
             let tail: String = chars[i + 4..].iter().copied().take(6).collect();
             if tail.chars().nth(2) != Some(sep) {
                 continue;
             }
-            token = format!("{}{}", chars[i..i + 4].iter().collect::<String>(), tail);
+            format!("{}{}", chars[i..i + 4].iter().collect::<String>(), tail)
         } else {
             continue;
-        }
+        };
         let key = match parse_date_token(&token) {
             Some(k) => k,
             None => continue,

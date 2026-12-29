@@ -25,13 +25,7 @@ const GRADIENT_HUES: [(f32, f32); 5] = [
 
 #[inline]
 pub fn clamp255(v: i32) -> i32 {
-    if v < 0 {
-        0
-    } else if v > 255 {
-        255
-    } else {
-        v
-    }
+    v.clamp(0, 255)
 }
 
 /// Java `Color.rgb(r, g, b)` — opaque ARGB.
@@ -113,9 +107,9 @@ pub fn hsl(h: f32, s: f32, l: f32) -> i32 {
 pub fn wash_factor(h: f32) -> f32 {
     if h > 38.0 && h < 80.0 {
         0.78 // yellow
-    } else if h >= 80.0 && h < 165.0 {
+    } else if (80.0..165.0).contains(&h) {
         0.88 // yellow-green / green
-    } else if h >= 165.0 && h < 200.0 {
+    } else if (165.0..200.0).contains(&h) {
         0.94 // cyan
     } else {
         1.0
@@ -252,7 +246,7 @@ pub fn skeuo_base_color(level: i32, gradient_enabled: bool, position: f32,
         _ => 0xFF8F_A3B5u32 as i32,
     };
     let gunmetal: i32 = 0xFF64_788Cu32 as i32;
-    let p = if position < 0.0 { 0.0 } else if position > 1.0 { 1.0 } else { position };
+    let p = if position.is_nan() { 0.0 } else { position.clamp(0.0, 1.0) };
     let metal = blend(ice_silver, blue_steel, p);
     if !gradient_enabled {
         return if function { 0xFF94_A6B7u32 as i32 } else { 0xFFB8_C6D3u32 as i32 };

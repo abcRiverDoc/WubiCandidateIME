@@ -93,7 +93,7 @@ def main():
        "only the folded letter branch uses the dedicated width budget")
     ok(gfn.count("let row_cap = row_dp * 0.96;") == 1,
        "only the folded letter branch uses the taller row box")
-    ok(gfn.count("if s > 72.0 {") == 1,
+    ok(gfn.count("s.clamp(19.0, 72.0)") == 1,
        "letter hard ceiling 72sp applies only to the folded cover")
     idx_target = gfn.find("s = row_base * 4.0 * scale;")
     idx_cap = gfn.find("let width_cap = letter_glyph_width_cap_sp(w_dp, cols);")
@@ -101,7 +101,7 @@ def main():
     ok(0 <= idx_target < idx_cap < idx_row,
        "folded letter cap is applied after the doubled target")
     ok("s = row_base * scale;" in gfn
-       and "if s > 54.0 {" in gfn,
+       and "s.clamp(19.0, 54.0)" in gfn,
        "v4.0.116: unfolded screens use the original 0.72 row-base / 54sp budget")
 
     print("== dedicated Latin width budget ==")

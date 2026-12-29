@@ -94,9 +94,11 @@ def main():
     ok("let row_cap = row_dp * 0.88;" in gfn
        and "if s > row_cap {\n                s = row_cap;" in gfn,
        "v4.0.113 clamps by the real row height, not width alone")
-    ok("if s > 56.0 {\n                s = 56.0;" in gfn,
+    # v6.6.919: hand-written min/max pairs unified to `s.clamp(low, high)`
+    # (same bounds, same f32 result); the gate now asserts the clamp bounds.
+    ok("s.clamp(19.0, 56.0)" in gfn,
        "folded hard ceiling lowered to 56sp after screenshot regression")
-    ok("if s < 19.0 {\n                s = 19.0;" in gfn,
+    ok("s.clamp(19.0, 56.0)" in gfn and "s.clamp(19.0, 72.0)" in gfn,
        "folded lower safety clamp retained")
     ok("glyphCacheSp = NativeCore.uiGlyphTextSize(" in glyph,
        "Java glyphTextSize delegates to Rust")

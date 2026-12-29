@@ -182,7 +182,7 @@ pub fn build_prefix(rows: &[IndexRow]) -> Vec<u8> {
         let code = r.code.as_bytes();
         if !code.is_empty()
             && code.len() <= 8
-            && code.iter().all(|b| (b'a'..=b'z').contains(b))
+            && code.iter().all(|b: &u8| b.is_ascii_lowercase())
         {
             for n in 1..code.len() {
                 buckets.entry(code[..n].to_vec()).or_default().push(Hit {
@@ -214,11 +214,7 @@ pub fn build_prefix(rows: &[IndexRow]) -> Vec<u8> {
         entry[..plen].copy_from_slice(&p[..plen]);
         put_u16(&mut entry, 8, picked as u16);
         for i in 0..PFX_MAX_ROWS {
-            let v = if i < picked {
-                list[i].idx as u32
-            } else {
-                PFX_UNUSED
-            };
+            let v = list.get(i).map_or(PFX_UNUSED, |s| s.idx as u32);
             put_u32(&mut entry, 12 + i * 4, v);
         }
         out.extend_from_slice(&entry);
@@ -284,7 +280,7 @@ pub fn exact(blob: &[u8], code: &str, limit: usize) -> Option<Vec<String>> {
             Some(v) => v,
             None => break,
         };
-        if from.checked_add(len).map_or(true, |e| e > blob.len()) {
+        if from.checked_add(len).is_none_or(|e| e > blob.len()) {
             break;
         }
         out.push(String::from_utf8_lossy(&blob[from..from + len]).to_string());

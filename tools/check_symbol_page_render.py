@@ -108,8 +108,9 @@ def main():
     ok("boolean letterPage = kbPage == KeyLayouts.PAGE_LETTERS;" in glyph
        and "s = row_base * 4.0 * scale;" in gfn,
        "folded letter-page 4x boost untouched")
+    # v6.6.919: the 19..54 pair is now `s.clamp(19.0, 54.0)`.
     ok("s = row_base * scale;" in gfn
-       and "if s > 54.0 {" in gfn and "s = 54.0;" in gfn,
+       and "s.clamp(19.0, 54.0)" in gfn,
        "unfolded letter-page revert untouched")
     ok("if folded && page != 0 {" in lfn
        and "let sym_cap = folded_symbol_cap_sp(w_dp, cols);" in lfn,

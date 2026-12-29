@@ -92,8 +92,11 @@ def main():
     print("== unfolded screen is unchanged ==")
     ok("s = row_base * scale;" in uu,
        "unfolded branch keeps the original row-base formula")
-    ok("if s > 54.0 {" in uu and "s = 54.0;" in uu,
-       "unfolded safety clamp stays 54sp")
+    # v6.6.919: the three hand-written min/max pairs were unified to
+    # `f32::clamp` (same bounds, same result); the gate asserts the bounds.
+    ok("s.clamp(19.0, 54.0)" in uu and "s.clamp(19.0, 56.0)" in uu
+       and "s.clamp(19.0, 72.0)" in uu,
+       "unfolded safety clamp stays 54sp (and folded branches 72/56)")
 
     print("== two-char labels ==")
     ok("return NativeCore.uiLabelTextSize(len, glyphTextSize(), foldedCoverNow()," in label2,

@@ -20,7 +20,7 @@ pub fn diagnose(chars: &[char], codes: &[Option<String>]) -> String {
     if chars.is_empty() {
         return "词条为空".to_string();
     }
-    if let Some(i) = codes.iter().position(|c| c.as_deref().map_or(true, |s| s.is_empty())) {
+    if let Some(i) = codes.iter().position(|c| c.as_deref().is_none_or(|s| s.is_empty())) {
         return format!(
             "第 {} 个字「{}」在单字码表里没有全码，请手动填编码",
             i + 1,

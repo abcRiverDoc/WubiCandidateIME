@@ -124,7 +124,7 @@ impl PinyinIndex {
                 return Err("bad key offset".to_string());
             }
             let ou = o as usize;
-            if ou < key_base || ou.checked_add(10).map_or(true, |e| e > entry_base) {
+            if ou < key_base || ou.checked_add(10).is_none_or(|e| e > entry_base) {
                 return Err("bad key offset".to_string());
             }
             offs.push(ou);

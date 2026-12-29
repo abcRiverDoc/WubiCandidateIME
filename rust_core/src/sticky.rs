@@ -70,8 +70,8 @@ pub fn slot_order(raw: &[i32]) -> Vec<i32> {
             out.push(slot);
         }
     }
-    for i in 0..12 {
-        if !seen[i] {
+    for (i, taken) in seen.iter().enumerate() {
+        if !taken {
             out.push(i as i32);
         }
     }

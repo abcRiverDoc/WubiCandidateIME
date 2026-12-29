@@ -34,7 +34,7 @@ pub fn text_size_sp(raw: i32, scale: f32) -> f32 {
 
 /// `CandidateStyle.fontIndex`: out-of-range values fall back to FONT_DEFAULT.
 pub fn font_index(v: i32) -> i32 {
-    if v < 0 || v > 4 { 0 } else { v }
+    if !(0..=4).contains(&v) { 0 } else { v }
 }
 
 /// `CandidateStyle.groupSize` (1..60), `columns` (1..6), `rows` (2..10).

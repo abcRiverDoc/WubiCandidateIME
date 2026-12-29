@@ -196,12 +196,7 @@ pub fn glyph_text_size(
             if s > row_cap {
                 s = row_cap;
             }
-            if s < 19.0 {
-                s = 19.0;
-            }
-            if s > 72.0 {
-                s = 72.0;
-            }
+            s = s.clamp(19.0, 72.0);
         } else {
             s = row_base * 2.0 * scale;
             let width_cap = folded_glyph_width_cap_sp(w_dp, cols);
@@ -212,21 +207,11 @@ pub fn glyph_text_size(
             if s > row_cap {
                 s = row_cap;
             }
-            if s < 19.0 {
-                s = 19.0;
-            }
-            if s > 56.0 {
-                s = 56.0;
-            }
+            s = s.clamp(19.0, 56.0);
         }
     } else {
         s = row_base * scale;
-        if s < 19.0 {
-            s = 19.0;
-        }
-        if s > 54.0 {
-            s = 54.0;
-        }
+        s = s.clamp(19.0, 54.0);
     }
     s
 }

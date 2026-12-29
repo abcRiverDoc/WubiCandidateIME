@@ -42,8 +42,8 @@ pub fn to_chinese(digits: Option<&str>, upper: bool) -> Option<String> {
     let unit = if upper { &UNIT_UPPER } else { &UNIT_LOWER };
     let mut out = String::with_capacity(len * 6);
     let mut zero_pending = false;
-    for i in 0..len {
-        let d = (s[i] - b'0') as usize;
+    for (i, &byte) in s.iter().enumerate() {
+        let d = (byte - b'0') as usize;
         let pos = len - 1 - i;
         if d == 0 {
             zero_pending = true;

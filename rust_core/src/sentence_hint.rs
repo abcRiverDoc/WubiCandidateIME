@@ -71,7 +71,7 @@ pub fn best_suffix(entries: &[String], prefix: &str, max_len: usize) -> Option<S
     if prefix.is_empty() {
         return None;
     }
-    let cap = max_len.max(2).min(HINT_MAX_LEN);
+    let cap = max_len.clamp(2, HINT_MAX_LEN);
     let mut best: Option<(u32, usize, usize, String)> = None;
     for (order, row) in entries.iter().enumerate() {
         let mut parts = row.splitn(2, '\t');

@@ -233,7 +233,7 @@ pub fn phrase_continuations(text: &str, limit: usize) -> Vec<&'static str> {
     };
     let cut = seg.len() - trig.len(); // ends_with guarantees a char boundary
     let prefix = &seg[..cut];
-    if prefix.chars().last().map_or(false, |c| PHRASE_NEGATORS.contains(&c))
+    if prefix.chars().last().is_some_and(|c| PHRASE_NEGATORS.contains(&c))
         || PHRASE_META_PREFIX.iter().any(|m| prefix.ends_with(m))
     {
         return Vec::new();

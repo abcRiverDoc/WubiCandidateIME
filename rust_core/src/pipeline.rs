@@ -92,7 +92,7 @@ pub fn prefix_upper(code: &str) -> String {
 /// Text keys are unique here (the Java `seen` set already de-duplicated them),
 /// so one O(n) pass keeps the position index exact -- no repeated full scans.
 #[inline]
-fn shift_after_remove<'a>(where_at: &mut FnvMap<&'a str, usize>, at: usize) {
+fn shift_after_remove(where_at: &mut FnvMap<&str, usize>, at: usize) {
     for v in where_at.values_mut() {
         if *v > at {
             *v -= 1;
@@ -102,7 +102,7 @@ fn shift_after_remove<'a>(where_at: &mut FnvMap<&'a str, usize>, at: usize) {
 
 /// Before `VecDeque::insert(t, ..)`, every stored index >= t shifts up.
 #[inline]
-fn shift_before_insert<'a>(where_at: &mut FnvMap<&'a str, usize>, t: usize) {
+fn shift_before_insert(where_at: &mut FnvMap<&str, usize>, t: usize) {
     for v in where_at.values_mut() {
         if *v >= t {
             *v += 1;
@@ -249,9 +249,7 @@ pub fn base_rows<'a>(
     }
     // Without the offline table the live top-K scan is slower than SQLite.
     // Refuse the whole fast path rather than silently regressing latency.
-    if crate::query::get_prefix().is_none() {
-        return None;
-    }
+    crate::query::get_prefix()?;
     let cb = code.as_bytes();
     let mut out: Vec<(&'a str, &'a str)> = Vec::with_capacity(48);
     for r in idx.exact_rows(cb, exact_limit) {
@@ -305,8 +303,8 @@ pub fn filter_common(
     }
     let mut kept: Vec<usize> = Vec::with_capacity(texts.len());
     let mut tail: Vec<usize> = Vec::new();
-    for i in 0..texts.len() {
-        let text = texts[i].as_str();
+    for (i, text_ref) in texts.iter().enumerate() {
+        let text = text_ref.as_str();
         if !deleted.is_empty() && deleted_set.contains(text) {
             continue;
         }
@@ -455,12 +453,10 @@ pub fn assemble<'a>(
     }
     if out.is_empty() && base_nonempty {
         // Java uses `base.get(0..3)` verbatim and overwrites the comment.
-        for slot in fallback3 {
-            if let Some(mut c) = slot {
-                c.comment = "〔扩〕";
-                out.push_back(c);
-                seen.insert(c.text);
-            }
+        for mut c in fallback3.into_iter().flatten() {
+            c.comment = "〔扩〕";
+            out.push_back(c);
+            seen.insert(c.text);
         }
     }
 

@@ -82,7 +82,7 @@ impl Dictionary {
             return Err(format!("bad sentence asset version {}", version));
         }
         let count = read_i32_le(data, &mut p)?;
-        if count < 0 || count > 2_000_000 {
+        if !(0..=2_000_000).contains(&count) {
             return Err("bad sentence asset count".to_string());
         }
         let mut map: HashMap<String, Word> = HashMap::with_capacity(count as usize);

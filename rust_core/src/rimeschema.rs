@@ -16,6 +16,7 @@
 //! text and hands it over through JNI.
 
 #[derive(Debug, Clone, PartialEq)]
+#[derive(Default)]
 pub struct RimeHeader {
     pub name: String,
     pub columns: Vec<String>,
@@ -24,17 +25,6 @@ pub struct RimeHeader {
     pub saw_end_marker: bool,
 }
 
-impl Default for RimeHeader {
-    fn default() -> Self {
-        RimeHeader {
-            name: String::new(),
-            columns: Vec::new(),
-            import_tables: Vec::new(),
-            body_start: 0,
-            saw_end_marker: false,
-        }
-    }
-}
 
 /// Java `String.trim()`: strips every char <= U+0020 from both ends.
 #[inline]
@@ -140,10 +130,10 @@ fn normalize_item(raw: &str) -> String {
     if s.len() >= 2 && s.as_bytes()[0] == b'{' && s.as_bytes()[s.len() - 1] == b'}' {
         s = trim(&s[1..s.len() - 1]).to_string();
     }
-    if s.starts_with("schema") {
-        let rest = trim(&s["schema".len()..]).to_string();
-        if rest.starts_with(':') {
-            s = trim(&rest[1..]).to_string();
+    if let Some(after) = s.strip_prefix("schema") {
+        let rest = trim(after).to_string();
+        if let Some(after_colon) = rest.strip_prefix(':') {
+            s = trim(after_colon).to_string();
         }
     }
     while s.ends_with(',') || s.ends_with('}') {
@@ -165,11 +155,11 @@ fn parse_yaml_list(lines: &[String], key: &str, body_limit: usize) -> Vec<String
         if !t.starts_with(key) {
             continue;
         }
-        let val = trim(strip_comment(&t[key.len()..]));
+        let val = trim(strip_comment(t.strip_prefix(key).unwrap_or(t)));
         if val.starts_with('[') {
             let inner = match val.find(']') {
                 Some(rb) => &val[1..rb],
-                None => &val[1..],
+                None => val.strip_prefix('[').unwrap_or(val),
             };
             for p in inner.split(',') {
                 let item = normalize_item(p);
@@ -186,8 +176,8 @@ fn parse_yaml_list(lines: &[String], key: &str, body_limit: usize) -> Vec<String
             }
             return out;
         }
-        for j in (i + 1)..limit {
-            let t2 = trim(&lines[j]);
+        for line2 in lines.iter().take(limit).skip(i + 1) {
+            let t2 = trim(line2);
             if t2.is_empty() || t2.starts_with('#') {
                 continue;
             }
@@ -207,10 +197,10 @@ fn parse_yaml_list(lines: &[String], key: &str, body_limit: usize) -> Vec<String
 
 fn first_scalar(lines: &[String], key: &str, limit: usize) -> String {
     let n = limit.min(lines.len());
-    for i in 0..n {
-        let t = trim(&lines[i]);
-        if t.starts_with(key) {
-            return strip_quotes(strip_comment(&t[key.len()..]));
+    for line in lines.iter().take(n) {
+        let t = trim(line);
+        if let Some(rest) = t.strip_prefix(key) {
+            return strip_quotes(strip_comment(rest));
         }
     }
     String::new()

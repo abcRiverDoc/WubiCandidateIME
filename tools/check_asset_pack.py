@@ -49,8 +49,10 @@ REQUIRED_RIME = [
     # failed Terra load to the common scheme. mysymbols.yaml is required too:
     # Symbols.load() merges its \xx sets into the /xx guide table.
     "pinyin_common.idx.bin",
-    "pinyin_common.dict.txt",
-    "t2s_map.txt",
+    # v6.6.920 slimming: pinyin_common.dict.txt is a build input only (the
+    # runtime fallback reader died in the v4.1.19 full-Rust migration) and
+    # t2s_map.txt is a compile-time include_str! input (simp.rs); neither has
+    # an APK runtime reader, so both are no longer shipped.
     "symbols.yaml",
     "mysymbols.yaml",
     "zhuyin_pinyin.txt",

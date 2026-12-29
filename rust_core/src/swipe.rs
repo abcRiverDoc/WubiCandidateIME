@@ -189,7 +189,7 @@ pub fn resolve_actions(
     overrides: &[(String, String)],
 ) -> [String; 4] {
     let mut a: [String; 4] = [
-        builtin.get(0).cloned().unwrap_or_else(|| "none".to_string()),
+        builtin.first().cloned().unwrap_or_else(|| "none".to_string()),
         builtin.get(1).cloned().unwrap_or_else(|| "none".to_string()),
         builtin.get(2).cloned().unwrap_or_else(|| "none".to_string()),
         builtin.get(3).cloned().unwrap_or_else(|| "none".to_string()),

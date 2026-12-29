@@ -75,7 +75,7 @@ fn split_fields(line: &str) -> Vec<String> {
         line.split('\t').map(|s| s.to_string()).collect()
     } else {
         trim(line)
-            .split(|c: char| matches!(c, ' ' | '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r'))
+            .split([' ', '\t', '\n', '\u{0B}', '\u{0C}', '\r'])
             .filter(|s| !s.is_empty())
             .map(|s| s.to_string())
             .collect()
@@ -90,7 +90,7 @@ fn parse_columns(lines: &[String], start: usize) -> Vec<String> {
     if val.starts_with('[') {
         let inner = match val.find(']') {
             Some(rb) => &val[1..rb],
-            None => &val[1..],
+            None => val.strip_prefix('[').unwrap_or(val),
         };
         for p in inner.split(',') {
             let mut s = trim(p);
@@ -107,8 +107,8 @@ fn parse_columns(lines: &[String], start: usize) -> Vec<String> {
         out.push(val.to_string());
         return out;
     }
-    for j in (start + 1)..lines.len() {
-        let t = trim(&lines[j]);
+    for line in lines.iter().skip(start + 1) {
+        let t = trim(line);
         if let Some(rest) = t.strip_prefix('-') {
             out.push(trim(rest).to_string());
         } else if !t.is_empty() && !t.starts_with('#') {
@@ -128,8 +128,8 @@ pub fn parse_import(text: &str) -> Vec<ImportEntry> {
     let lines = read_lines(text);
     let mut body_start = 0usize;
     let mut columns: Vec<String> = Vec::new();
-    for i in 0..lines.len() {
-        let t = trim(&lines[i]);
+    for (i, line) in lines.iter().enumerate() {
+        let t = trim(line);
         if t == "..." {
             body_start = i + 1;
             break;
@@ -143,8 +143,8 @@ pub fn parse_import(text: &str) -> Vec<ImportEntry> {
     let weight_col = columns.iter().position(|c| c == "weight").map(|i| i as i32).unwrap_or(-1);
     let declared = !columns.is_empty();
     let mut out: Vec<ImportEntry> = Vec::new();
-    for i in body_start..lines.len() {
-        let t = trim(&lines[i]);
+    for line in lines.iter().skip(body_start) {
+        let t = trim(line);
         if t.is_empty() || t.starts_with('#') {
             continue;
         }

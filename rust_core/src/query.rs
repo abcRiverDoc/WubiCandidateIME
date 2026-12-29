@@ -460,7 +460,7 @@ impl PrefixTable {
     }
 
     #[inline]
-    fn key_of<'a>(e: &'a [u8]) -> &'a [u8] {
+    fn key_of(e: &[u8]) -> &[u8] {
         let n = e[..8].iter().position(|&c| c == 0).unwrap_or(8);
         &e[..n]
     }

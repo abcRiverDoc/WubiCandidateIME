@@ -944,8 +944,12 @@ def build(root, out_apk, ai_mode="auto", heavy_mode="update"):
     RUNTIME_RIME = {
         "eng.dict.txt",             # EnglishEngine
         "pinyin_common.idx.bin",    # PinyinEngine primary (common, freq-ranked)
-        "pinyin_common.dict.txt",   # fallback when the index fails to load
-        "t2s_map.txt",              # SimpConverter
+        # v6.6.920 slimming: two compile-time-only inputs no longer ship.
+        #   * pinyin_common.dict.txt -- build input for build_pinyin_index.py /
+        #     build_hr_fst.py; the runtime fallback reader was deleted in the
+        #     v4.1.19 full-Rust migration (PinyinEngine only loads the .idx.bin).
+        #   * t2s_map.txt -- rust_core/src/simp.rs include_str! table; the Java
+        #     SimpConverter.load() is a no-op, so the APK carried a duplicate.
         "symbols.yaml",             # Symbols panel (/xx guided symbols)
         "mysymbols.yaml",           # Symbols panel (\xx guided symbol sets)
         "zhuyin_pinyin.txt",        # `\` guided 以形查音 tone-marked pinyin

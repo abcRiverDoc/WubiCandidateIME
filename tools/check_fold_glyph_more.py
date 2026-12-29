@@ -78,7 +78,8 @@ def main():
        "2dp / 0.62em width budget wired")
     ok("cap.clamp(19.0, 56.0)" in gc,
        "width cap ceiling is 56sp")
-    ok("if s > 56.0 {\n                s = 56.0;" in gfn,
+    # v6.6.919: hand-written min/max pairs unified to `s.clamp(low, high)`.
+    ok("s.clamp(19.0, 56.0)" in gfn,
        "final folded clamp is 56sp")
     ok("let row_cap = row_dp * 0.88;" in gfn
        and "if s > row_cap {\n                s = row_cap;" in gfn,
@@ -103,7 +104,7 @@ def main():
 
     print("== nothing else moved ==")
     ok("s = row_base * scale;" in gfn
-       and "if s > 54.0 {" in gfn and "s = 54.0;" in gfn,
+       and "s.clamp(19.0, 54.0)" in gfn,
        "unfolded formula and 54sp ceiling unchanged")
     ok("KEY_GLYPH_SCALE" in sa, "reuses existing glyph-scale preference")
     for bad in ("android.permission", "INTERNET", "KEY_FOLD_GLYPH"):
