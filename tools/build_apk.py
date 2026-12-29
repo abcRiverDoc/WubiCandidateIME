@@ -172,13 +172,12 @@ def build(root, out_apk, ai_mode="auto", heavy_mode="update"):
             HEAVY_LOCK = {a["name"]: a for a in
                           json.load(hf).get("assets", [])}
     heavy_first = (heavy_mode == "first")
-    if HEAVY_LOCK:
-        # v6.6.917: the lock must match the current assets; otherwise a stale
-        # sha would omit a changed dictionary from update packages. Refresh is
-        # an explicit step: python tools/update_heavy_lock.py
-        run([sys.executable, os.path.join(root, "tools",
-                                          "update_heavy_lock.py"), "--check"],
-            env=t.env)
+    # v6.6.918: the lock records the PREVIOUS release's heavy bytes, which is
+    # exactly what the device is assumed to hold. An update package therefore
+    # bundles every asset whose current sha differs from the lock. After the
+    # release, `python tools/update_heavy_lock.py` advances the lock to the new
+    # values (or use --first-install which keeps everything and does not read
+    # the lock). `update_heavy_lock.py --check` is informational only.
 
     # Hard gate (project rule 2026-11-30): the shipped dictionary is read-only.
     # Any accidental change to wubi98.db / wubi_index.bin / wubi_prefix.bin

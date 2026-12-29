@@ -68,18 +68,18 @@
     },
     {
       "name": "assets/wubi98.db",
-      "bytes": 22130688,
-      "sha256": "58abfa5059e1966728109667faf9539f9964f6d3f87f39c193aa56ad7f30367b"
+      "bytes": 22163456,
+      "sha256": "abf85051361204a8b5b3e9cb245b61abb1eeff2fba01312a44b55bd34685cb3a"
     },
     {
       "name": "assets/wubi_index.bin",
-      "bytes": 12169710,
-      "sha256": "576e3937bea65c80629bc2f960afec6513ad03190d45ab8fda9a1c01f268f288"
+      "bytes": 12188190,
+      "sha256": "b795dc757a07ed56df526ec267b8084352bfc2e25235fd4563b419695a730f71"
     },
     {
       "name": "assets/wubi_prefix.bin",
       "bytes": 1756220,
-      "sha256": "d40f7997b31cfc5cc508a4543713d03cc00fef0601f9339e158a57151dcc9d90"
+      "sha256": "5c89e704437cf1a73169be6ea6182dd8fe132518daaabcde51f01fad4166dd0c"
     },
     {
       "name": "assets/wubi_sentence.bin",

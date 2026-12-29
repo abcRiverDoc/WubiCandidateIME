@@ -1,5 +1,9 @@
 # 【五笔候选工具】Wubi Candidate IME for Android
 
+如果这个项目对你有帮助，欢迎扫码赞赏支持开发：
+
+<img src="docs/sponsor.jpg" alt="赞赏码" width="240" />
+
 基于标准 98 五笔词库、Rust 核心与端侧离线 AI 的 Android 输入法
 
 授权条款：GPLv3（详见 [LICENSE](LICENSE)）  
@@ -209,11 +213,3 @@ cd rust_core && cargo test --lib
 
 发现 bug 或有功能建议，欢迎在本仓库提交 [Issue](../../issues)，
 也欢迎提交 [Pull Request](../../pulls)。
-
-## 赞赏
-
-如果这个项目对你有帮助，欢迎扫码赞赏支持开发：
-
-<img src="docs/sponsor.jpg" alt="赞赏码" width="240" />
-
-谢谢！
