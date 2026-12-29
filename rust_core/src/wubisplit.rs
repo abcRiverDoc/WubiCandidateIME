@@ -15,6 +15,10 @@
 //! present "1"/"0", fullcode, pinyin, roots; null fields already normalised
 //! to "").
 
+// v6.6.922: lib-test-only lint noise (test helper shapes + one hex literal).
+#![allow(clippy::needless_range_loop, clippy::type_complexity,
+          clippy::unusual_byte_groupings)]
+
 pub struct SplitRow {
     pub fullcode: String,
     pub pinyin: String,
@@ -75,8 +79,7 @@ pub fn describe(
                 let full = &r.fullcode;
                 let roots = &r.roots;
                 let mut expr = String::new();
-                let mut ri = 0usize;
-                for glyph in roots.chars() {
+                for (ri, glyph) in roots.chars().enumerate() {
                     if !expr.is_empty() {
                         expr.push_str(" + ");
                     }
@@ -85,7 +88,6 @@ pub fn describe(
                     let letter = full.chars().nth(ri).unwrap_or('?');
                     expr.push(letter);
                     expr.push(')');
-                    ri += 1;
                 }
                 let shown = if expr.is_empty() { letters(full) } else { expr };
                 sb.push(ch);

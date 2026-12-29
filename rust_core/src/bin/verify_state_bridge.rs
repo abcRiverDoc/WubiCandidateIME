@@ -9,6 +9,11 @@
 //!
 //! usage: verify_state_bridge <wubi_index.bin> <fixtures_dir> [wubi_prefix.bin]
 
+// v6.6.922: this file is a developer harness, not production code. Silence
+// lint noise (lib-only helpers, doc style, range loops) so the workspace
+// `clippy --tests` baseline stays clean.
+#![allow(dead_code, clippy::too_many_arguments, clippy::needless_range_loop,
+          clippy::doc_overindented_list_items, clippy::doc_lazy_continuation)]
 #[path = "../pipeline.rs"]
 mod pipeline;
 #[path = "../fnv.rs"]
@@ -136,11 +141,11 @@ fn main() {
         let a = p.get(2).copied().unwrap_or("");
         let b = p.get(3).copied().unwrap_or("");
         let c = p.get(4).copied().unwrap_or("0");
-        by_sid.entry(sid).or_insert_with(Vec::new).push((
+        by_sid.entry(sid).or_default().push((
             kind_of(p[1]).to_string(), a.to_string(), b.to_string(), c.to_string()));
     }
     for sid in 0..5 {
-        by_sid.entry(sid).or_insert_with(Vec::new);
+        by_sid.entry(sid).or_default();
     }
 
     // Parse every state through the production blob parser.

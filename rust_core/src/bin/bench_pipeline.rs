@@ -3,6 +3,11 @@
 //! usage: bench_pipeline <wubi_index.bin> <fixtures_dir> <rounds>
 //! Emits one JSON line. No JNI, no Android, no third-party crate.
 
+// v6.6.922: this file is a developer harness, not production code. Silence
+// lint noise (lib-only helpers, doc style, range loops) so the workspace
+// `clippy --tests` baseline stays clean.
+#![allow(dead_code, clippy::too_many_arguments, clippy::needless_range_loop,
+          clippy::doc_overindented_list_items, clippy::doc_lazy_continuation)]
 #[path = "../pipeline.rs"]
 mod pipeline;
 #[path = "../fnv.rs"]
@@ -14,7 +19,7 @@ mod query;
 #[path = "../gb2312_l1.rs"]
 mod gb2312_l1;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::env;
 use std::fs;
 use std::hint::black_box;
@@ -56,9 +61,7 @@ fn main() {
         let p: Vec<&str> = line.split('\t').collect();
         let sid: usize = p[0].parse().unwrap();
         let st = states.entry(sid).or_insert_with(|| {
-            let mut s = UserState::default();
-            s.common = common.clone();
-            s
+            UserState { common: common.clone(), ..Default::default() }
         });
         let (a, b) = (p.get(2).copied().unwrap_or(""), p.get(3).copied().unwrap_or(""));
         match p[1] {
@@ -75,9 +78,7 @@ fn main() {
     }
     for sid in 0..5 {
         states.entry(sid).or_insert_with(|| {
-            let mut s = UserState::default();
-            s.common = common.clone();
-            s
+            UserState { common: common.clone(), ..Default::default() }
         });
     }
     let cases: Vec<Case> = lines(&format!("{}/cases.tsv", dir))

@@ -5,6 +5,11 @@
 //! exactly the same `Index::exact()` that the JNI bridge calls on device, minus
 //! the Java<->native String[] conversion (reported separately in the report).
 
+// v6.6.922: this file is a developer harness, not production code. Silence
+// lint noise (lib-only helpers, doc style, range loops) so the workspace
+// `clippy --tests` baseline stays clean.
+#![allow(dead_code, clippy::too_many_arguments, clippy::needless_range_loop,
+          clippy::doc_overindented_list_items, clippy::doc_lazy_continuation)]
 #[path = "../query.rs"]
 mod query;
 

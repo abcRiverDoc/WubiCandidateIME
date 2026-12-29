@@ -710,7 +710,7 @@ mod tests {
         let raw = 8.0f64 * SEED_SCALE;
         let want = TRANS_WEIGHT * (1.0 + raw).ln();
         assert!((p.transition_bonus("我们", "的", 0) - want).abs() < 1e-12);
-        assert_eq!(p.rank_score(raw, "的") > 0.0, true);
+        assert!(p.rank_score(raw, "的") > 0.0);
     }
 
     #[test]

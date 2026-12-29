@@ -14,6 +14,11 @@
 //! usage: bench_cache_key        (no args, no fixtures, no third-party crates)
 //! Host x86_64 wall time ONLY. No Find N6 / ARM timing is implied.
 
+// v6.6.922: this file is a developer harness, not production code. Silence
+// lint noise (lib-only helpers, doc style, range loops) so the workspace
+// `clippy --tests` baseline stays clean.
+#![allow(dead_code, clippy::too_many_arguments, clippy::needless_range_loop,
+          clippy::doc_overindented_list_items, clippy::doc_lazy_continuation)]
 use std::collections::HashMap;
 use std::hint::black_box;
 use std::sync::Arc;
@@ -31,6 +36,7 @@ fn code_hash(code: &str) -> u64 {
 
 struct Entry {
     code: String,
+    #[allow(dead_code)]
     buf: Arc<Vec<u8>>,
 }
 
@@ -62,7 +68,7 @@ fn main() {
     // Warm the allocator / branch predictors.
     for _ in 0..2 {
         for c in &codes {
-            black_box(owned.get(&(0, c.clone(), 0)).is_some());
+            black_box(owned.contains_key(&(0, c.clone(), 0)));
             let k = (0, 0, code_hash(c));
             black_box(hashed.get(&k).map(|e| e.code == *c).unwrap_or(false));
         }
@@ -72,7 +78,7 @@ fn main() {
         let t = Instant::now();
         for i in 0..n {
             let c = &codes[i % codes.len()];
-            black_box(map.get(&(0, c.clone(), 0)).is_some());
+            black_box(map.contains_key(&(0, c.clone(), 0)));
         }
         t.elapsed().as_nanos() as f64 / n as f64
     };

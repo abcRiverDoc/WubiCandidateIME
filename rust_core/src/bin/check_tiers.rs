@@ -7,6 +7,11 @@
 //! single-character candidates never decreases. Run it once with the switch
 //! on and once with `CYIME_TIER_SORT=0`, diff the dumps to see what moved.
 
+// v6.6.922: this file is a developer harness, not production code. Silence
+// lint noise (lib-only helpers, doc style, range loops) so the workspace
+// `clippy --tests` baseline stays clean.
+#![allow(dead_code, clippy::too_many_arguments, clippy::needless_range_loop,
+          clippy::doc_overindented_list_items, clippy::doc_lazy_continuation)]
 #[path = "../query.rs"]
 mod query;
 #[path = "../gb2312_l1.rs"]

@@ -941,196 +941,6 @@ pub fn predict_import(data: &str) -> bool {
     crate::predict::import(data)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn disable_is_idempotent_and_disables() {
-        disable_state();
-        disable_state();
-        assert!(!STATE_READY.load(Ordering::Acquire));
-    }
-
-    #[test]
-    fn helpers_are_safe_without_loaded_index() {
-        // A fresh process has no index loaded: every entry must fail soft.
-        let _ = base("ui");
-        let _ = candidates("ui", true, false);
-        let _ = exact("ui", 10);
-        let _ = candidates_ready();
-    }
-
-    /// v4.0.58 实机验证收尾：facade 路径 vs v4.0.55 bridge 原语路径逐字节等价。
-    ///
-    /// 核心算法文件（pipeline/query/state/cache/gb2312_l1）与 encode_cands 均与
-    /// 还原点 v4.0.55 逐字节一致；本测试证明 facade 接线没有改变候选结果。
-    #[test]
-    fn facade_matches_bridge_primitive_path() {
-        use std::path::PathBuf;
-        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("assets");
-        let idx_path = root.join("wubi_index.bin");
-        let pfx_path = root.join("wubi_prefix.bin");
-        assert!(idx_path.is_file(), "missing index: {:?}", idx_path);
-        assert!(pfx_path.is_file(), "missing prefix: {:?}", pfx_path);
-
-        assert!(crate::query::Index::open(idx_path.to_str().unwrap()), "open index");
-        assert!(crate::query::PrefixTable::open(pfx_path.to_str().unwrap()), "open prefix");
-
-        // 用 check_tiers 同款 GB2312 字表构造 state blob（C 记录，\u{1} 分隔）。
-        let common_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("fixtures").join("common.txt");
-        let common_text = std::fs::read_to_string(&common_path)
-            .expect("read fixtures/common.txt");
-        let joined = common_text.lines()
-            .flat_map(|line| line.chars())
-            .filter(|c| !c.is_whitespace())
-            .map(|c| c.to_string())
-            .collect::<Vec<_>>()
-            .join("\u{1}");
-        let blob = format!("C\t{}\n", joined).into_bytes();
-
-        // facade 自己解析并持有 state（v4.0.58 路径）。
-        assert!(set_user_state(&blob), "facade set_user_state");
-        // 原语路径独立解析一份内容相同的快照（v4.0.55 bridge 路径）。
-        let st = crate::state::parse_blob(&blob).expect("parse blob");
-        let idx = crate::query::get().expect("global index");
-
-        // golden 24 码 ∪ check_tiers 代表码，覆盖单字/词组/长短码/补全。
-        const CODES: &[&str] = &[
-            "a", "aa", "ab", "b", "c", "d", "dd", "ddd", "dddd", "e", "f",
-            "g", "gg", "ggg", "gggg", "h", "i", "j", "k", "l", "m", "n", "o",
-            "p", "q", "r", "rt", "s", "t", "u", "v", "w", "x", "y", "yu", "z",
-            "zz", "ni", "wo", "ta", "de", "shi", "zhong", "guo", "qdr", "utq",
-            "khlg", "gghg", "aaaa", "ad", "ag", "ai", "an", "aw", "bb", "ee",
-            "ff", "hh", "ii", "jj", "kk", "ll", "mm", "nn", "oo", "pp", "qq",
-            "rr", "ss", "tt", "uu", "vv", "ww", "xx", "yy", "ui",
-        ];
-        let flag_sets: [(bool, bool); 4] = [
-            (false, false), (true, false), (false, true), (true, true),
-        ];
-        let mut checked = 0usize;
-        let mut both_none = 0usize;
-
-        for &code in CODES {
-            for &(common_only, show_extended) in &flag_sets {
-                // v4.0.55 bridge: assemble + encode_cands.
-                let prim = crate::pipeline::assemble(&idx, code, common_only, show_extended, &st)
-                    .map(|rows| crate::encode_cands(&rows));
-                // v4.0.58 facade.
-                let fac = candidates(code, common_only, show_extended)
-                    .map(|a: Arc<Vec<u8>>| (*a).clone());
-                match (prim, fac) {
-                    (Some(p), Some(f)) => {
-                        assert_eq!(p, f, "候选 buffer 不一致: code={} flags=({},{})",
-                                   code, common_only, show_extended);
-                        checked += 1;
-                    }
-                    (None, None) => both_none += 1,
-                    (p, f) => panic!("路径行为不一致: code={} flags=({},{}) prim={} fac={}",
-                                     code, common_only, show_extended,
-                                     p.is_some(), f.is_some()),
-                }
-            }
-        }
-
-        // 缓存二次命中仍返回同一 buffer（确认加入门面后缓存不污染结果）。
-        for &code in &CODES[..10] {
-            let a = candidates(code, false, false).unwrap();
-            let b = candidates(code, false, false).unwrap();
-            assert_eq!(*a, *b, "缓存命中结果不一致: code={}", code);
-        }
-
-        println!("[parity] facade==原语: {} 组逐字节一致, {} 组双方 None, 缓存命中一致",
-                 checked, both_none);
-        assert!(checked > 200, "覆盖不足: 只有 {} 组有效候选", checked);
-    }
-
-    /// v4.0.102: same-process A/B for exact_rows cap 120 vs 72, on the REAL
-    /// built-in index. Measures (a) decoded-row count (proxy for JNI String
-    /// allocations) and (b) warm scan time, forward+reverse to cancel drift.
-    /// The first 12 rows MUST be identical so the golden gate and the visible
-    /// first page are unchanged; only the paging depth shrinks.
-    #[test]
-    fn exact_cap_ab_120_vs_72() {
-        use std::path::PathBuf;
-        use std::time::Instant;
-        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("assets");
-        let idx_path = root.join("wubi_index.bin");
-        assert!(idx_path.is_file(), "missing index: {:?}", idx_path);
-        assert!(crate::query::Index::open(idx_path.to_str().unwrap()), "open index");
-        let idx = crate::query::get().expect("global index");
-
-        // Representative codes: 1-4 letter, common + rare + full codes.
-        const CODES: &[&str] = &[
-            "a", "aa", "ab", "b", "d", "dd", "ddd", "dddd", "g", "gg",
-            "ggg", "gggg", "r", "rt", "yu", "ni", "wo", "qdr", "utq", "khlg",
-            "gghg", "aaaa", "z", "zz", "ui", "gh", "q", "w", "e",
-        ];
-
-        // (1) Correctness: first 12 texts are byte-identical for 120 vs 72.
-        let mut max_visible = 0usize;
-        for &code in CODES {
-            let a = idx.exact_rows(code.as_bytes(), 120);
-            let b = idx.exact_rows(code.as_bytes(), 72);
-            let n = b.len().min(12);
-            for i in 0..n {
-                assert_eq!(a[i].text, b[i].text,
-                           "first-12 mismatch: code={} i={}", code, i);
-            }
-            max_visible = max_visible.max(a.len());
-        }
-
-        // (2) Row-count delta: how many decoded Strings a keystroke saves.
-        let mut rows120 = 0usize;
-        let mut rows72 = 0usize;
-        for &code in CODES {
-            rows120 += idx.exact_rows(code.as_bytes(), 120).len();
-            rows72 += idx.exact_rows(code.as_bytes(), 72).len();
-        }
-        println!("[exact-cap] {} codes: rows 120cap={} 72cap={} saved={} ({:.1}%)",
-                 CODES.len(), rows120, rows72, rows120 - rows72,
-                 if rows120 > 0 { (rows120 - rows72) as f64 * 100.0 / rows120 as f64 } else { 0.0 });
-        println!("[exact-cap] max exact rows over sample codes = {}", max_visible);
-
-        // (3) Warm scan timing, forward + reverse rounds (ns per code-scan).
-        let rounds = 4000usize;
-        let mut t120 = 0u128;
-        let mut t72 = 0u128;
-        for rev in 0..2 {
-            let order: Vec<usize> = if rev == 0 {
-                (0..CODES.len()).collect()
-            } else {
-                (0..CODES.len()).rev().collect()
-            };
-            // warm-up
-            for &i in &order {
-                let _ = idx.exact_rows(CODES[i].as_bytes(), 120);
-                let _ = idx.exact_rows(CODES[i].as_bytes(), 72);
-            }
-            let t0 = Instant::now();
-            for _ in 0..rounds {
-                for &i in &order { let _ = idx.exact_rows(CODES[i].as_bytes(), 120); }
-            }
-            t120 += t0.elapsed().as_nanos();
-            let t0 = Instant::now();
-            for _ in 0..rounds {
-                for &i in &order { let _ = idx.exact_rows(CODES[i].as_bytes(), 72); }
-            }
-            t72 += t0.elapsed().as_nanos();
-        }
-        let per120 = t120 as f64 / (rounds as f64 * 2.0 * CODES.len() as f64);
-        let per72 = t72 as f64 / (rounds as f64 * 2.0 * CODES.len() as f64);
-        println!("[exact-cap] warm scan ns/code: 120cap={:.1} 72cap={:.1} delta={:.1}ns",
-                 per120, per72, per120 - per72);
-        // v4.0.102 verdict: the cap is NEVER reached in practice (max exact
-        // rows over these representative codes is 11). Do NOT assert a drop:
-        // real data (227k codes) shows only 1 code exceeds 72 candidates, so
-        // lowering 120->72 saves ~0 rows for virtually every keystroke. Kept
-        // as a measurement tool + first-12 equality proof, not a perf win.
-    }
-}
-
 /// v6.6.899 (batch 4): legacy caret-following strip height.
 pub fn follow_auto_headroom_needed(
     screen_h_px: i32,
@@ -1463,4 +1273,194 @@ pub fn zhuyin_load(raw: &str) -> usize {
 /// v6.6.902: batch pinyin annotations for `\` guided 以形查音 candidates.
 pub fn zhuyin_annotate(words: &[String]) -> Vec<String> {
     crate::zhuyin::annotate(words)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn disable_is_idempotent_and_disables() {
+        disable_state();
+        disable_state();
+        assert!(!STATE_READY.load(Ordering::Acquire));
+    }
+
+    #[test]
+    fn helpers_are_safe_without_loaded_index() {
+        // A fresh process has no index loaded: every entry must fail soft.
+        let _ = base("ui");
+        let _ = candidates("ui", true, false);
+        let _ = exact("ui", 10);
+        let _ = candidates_ready();
+    }
+
+    /// v4.0.58 实机验证收尾：facade 路径 vs v4.0.55 bridge 原语路径逐字节等价。
+    ///
+    /// 核心算法文件（pipeline/query/state/cache/gb2312_l1）与 encode_cands 均与
+    /// 还原点 v4.0.55 逐字节一致；本测试证明 facade 接线没有改变候选结果。
+    #[test]
+    fn facade_matches_bridge_primitive_path() {
+        use std::path::PathBuf;
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("assets");
+        let idx_path = root.join("wubi_index.bin");
+        let pfx_path = root.join("wubi_prefix.bin");
+        assert!(idx_path.is_file(), "missing index: {:?}", idx_path);
+        assert!(pfx_path.is_file(), "missing prefix: {:?}", pfx_path);
+
+        assert!(crate::query::Index::open(idx_path.to_str().unwrap()), "open index");
+        assert!(crate::query::PrefixTable::open(pfx_path.to_str().unwrap()), "open prefix");
+
+        // 用 check_tiers 同款 GB2312 字表构造 state blob（C 记录，\u{1} 分隔）。
+        let common_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("fixtures").join("common.txt");
+        let common_text = std::fs::read_to_string(&common_path)
+            .expect("read fixtures/common.txt");
+        let joined = common_text.lines()
+            .flat_map(|line| line.chars())
+            .filter(|c| !c.is_whitespace())
+            .map(|c| c.to_string())
+            .collect::<Vec<_>>()
+            .join("\u{1}");
+        let blob = format!("C\t{}\n", joined).into_bytes();
+
+        // facade 自己解析并持有 state（v4.0.58 路径）。
+        assert!(set_user_state(&blob), "facade set_user_state");
+        // 原语路径独立解析一份内容相同的快照（v4.0.55 bridge 路径）。
+        let st = crate::state::parse_blob(&blob).expect("parse blob");
+        let idx = crate::query::get().expect("global index");
+
+        // golden 24 码 ∪ check_tiers 代表码，覆盖单字/词组/长短码/补全。
+        const CODES: &[&str] = &[
+            "a", "aa", "ab", "b", "c", "d", "dd", "ddd", "dddd", "e", "f",
+            "g", "gg", "ggg", "gggg", "h", "i", "j", "k", "l", "m", "n", "o",
+            "p", "q", "r", "rt", "s", "t", "u", "v", "w", "x", "y", "yu", "z",
+            "zz", "ni", "wo", "ta", "de", "shi", "zhong", "guo", "qdr", "utq",
+            "khlg", "gghg", "aaaa", "ad", "ag", "ai", "an", "aw", "bb", "ee",
+            "ff", "hh", "ii", "jj", "kk", "ll", "mm", "nn", "oo", "pp", "qq",
+            "rr", "ss", "tt", "uu", "vv", "ww", "xx", "yy", "ui",
+        ];
+        let flag_sets: [(bool, bool); 4] = [
+            (false, false), (true, false), (false, true), (true, true),
+        ];
+        let mut checked = 0usize;
+        let mut both_none = 0usize;
+
+        for &code in CODES {
+            for &(common_only, show_extended) in &flag_sets {
+                // v4.0.55 bridge: assemble + encode_cands.
+                let prim = crate::pipeline::assemble(&idx, code, common_only, show_extended, &st)
+                    .map(|rows| crate::encode_cands(&rows));
+                // v4.0.58 facade.
+                let fac = candidates(code, common_only, show_extended)
+                    .map(|a: Arc<Vec<u8>>| (*a).clone());
+                match (prim, fac) {
+                    (Some(p), Some(f)) => {
+                        assert_eq!(p, f, "候选 buffer 不一致: code={} flags=({},{})",
+                                   code, common_only, show_extended);
+                        checked += 1;
+                    }
+                    (None, None) => both_none += 1,
+                    (p, f) => panic!("路径行为不一致: code={} flags=({},{}) prim={} fac={}",
+                                     code, common_only, show_extended,
+                                     p.is_some(), f.is_some()),
+                }
+            }
+        }
+
+        // 缓存二次命中仍返回同一 buffer（确认加入门面后缓存不污染结果）。
+        for &code in &CODES[..10] {
+            let a = candidates(code, false, false).unwrap();
+            let b = candidates(code, false, false).unwrap();
+            assert_eq!(*a, *b, "缓存命中结果不一致: code={}", code);
+        }
+
+        println!("[parity] facade==原语: {} 组逐字节一致, {} 组双方 None, 缓存命中一致",
+                 checked, both_none);
+        assert!(checked > 200, "覆盖不足: 只有 {} 组有效候选", checked);
+    }
+
+    /// v4.0.102: same-process A/B for exact_rows cap 120 vs 72, on the REAL
+    /// built-in index. Measures (a) decoded-row count (proxy for JNI String
+    /// allocations) and (b) warm scan time, forward+reverse to cancel drift.
+    /// The first 12 rows MUST be identical so the golden gate and the visible
+    /// first page are unchanged; only the paging depth shrinks.
+    #[test]
+    fn exact_cap_ab_120_vs_72() {
+        use std::path::PathBuf;
+        use std::time::Instant;
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("assets");
+        let idx_path = root.join("wubi_index.bin");
+        assert!(idx_path.is_file(), "missing index: {:?}", idx_path);
+        assert!(crate::query::Index::open(idx_path.to_str().unwrap()), "open index");
+        let idx = crate::query::get().expect("global index");
+
+        // Representative codes: 1-4 letter, common + rare + full codes.
+        const CODES: &[&str] = &[
+            "a", "aa", "ab", "b", "d", "dd", "ddd", "dddd", "g", "gg",
+            "ggg", "gggg", "r", "rt", "yu", "ni", "wo", "qdr", "utq", "khlg",
+            "gghg", "aaaa", "z", "zz", "ui", "gh", "q", "w", "e",
+        ];
+
+        // (1) Correctness: first 12 texts are byte-identical for 120 vs 72.
+        let mut max_visible = 0usize;
+        for &code in CODES {
+            let a = idx.exact_rows(code.as_bytes(), 120);
+            let b = idx.exact_rows(code.as_bytes(), 72);
+            let n = b.len().min(12);
+            for i in 0..n {
+                assert_eq!(a[i].text, b[i].text,
+                           "first-12 mismatch: code={} i={}", code, i);
+            }
+            max_visible = max_visible.max(a.len());
+        }
+
+        // (2) Row-count delta: how many decoded Strings a keystroke saves.
+        let mut rows120 = 0usize;
+        let mut rows72 = 0usize;
+        for &code in CODES {
+            rows120 += idx.exact_rows(code.as_bytes(), 120).len();
+            rows72 += idx.exact_rows(code.as_bytes(), 72).len();
+        }
+        println!("[exact-cap] {} codes: rows 120cap={} 72cap={} saved={} ({:.1}%)",
+                 CODES.len(), rows120, rows72, rows120 - rows72,
+                 if rows120 > 0 { (rows120 - rows72) as f64 * 100.0 / rows120 as f64 } else { 0.0 });
+        println!("[exact-cap] max exact rows over sample codes = {}", max_visible);
+
+        // (3) Warm scan timing, forward + reverse rounds (ns per code-scan).
+        let rounds = 4000usize;
+        let mut t120 = 0u128;
+        let mut t72 = 0u128;
+        for rev in 0..2 {
+            let order: Vec<usize> = if rev == 0 {
+                (0..CODES.len()).collect()
+            } else {
+                (0..CODES.len()).rev().collect()
+            };
+            // warm-up
+            for &i in &order {
+                let _ = idx.exact_rows(CODES[i].as_bytes(), 120);
+                let _ = idx.exact_rows(CODES[i].as_bytes(), 72);
+            }
+            let t0 = Instant::now();
+            for _ in 0..rounds {
+                for &i in &order { let _ = idx.exact_rows(CODES[i].as_bytes(), 120); }
+            }
+            t120 += t0.elapsed().as_nanos();
+            let t0 = Instant::now();
+            for _ in 0..rounds {
+                for &i in &order { let _ = idx.exact_rows(CODES[i].as_bytes(), 72); }
+            }
+            t72 += t0.elapsed().as_nanos();
+        }
+        let per120 = t120 as f64 / (rounds as f64 * 2.0 * CODES.len() as f64);
+        let per72 = t72 as f64 / (rounds as f64 * 2.0 * CODES.len() as f64);
+        println!("[exact-cap] warm scan ns/code: 120cap={:.1} 72cap={:.1} delta={:.1}ns",
+                 per120, per72, per120 - per72);
+        // v4.0.102 verdict: the cap is NEVER reached in practice (max exact
+        // rows over these representative codes is 11). Do NOT assert a drop:
+        // real data (227k codes) shows only 1 code exceeds 72 candidates, so
+        // lowering 120->72 saves ~0 rows for virtually every keystroke. Kept
+        // as a measurement tool + first-12 equality proof, not a perf win.
+    }
 }

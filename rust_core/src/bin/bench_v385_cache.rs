@@ -7,9 +7,14 @@
 //! usage: bench_v385_cache <wubi_index.bin> <fixtures_dir> <wubi_prefix.bin> <rounds>
 //! Host x86_64 wall time ONLY. No Find N6 / ARM timing is implied.
 
+// v6.6.922: this file is a developer harness, not production code. Silence
+// lint noise (lib-only helpers, doc style, range loops) so the workspace
+// `clippy --tests` baseline stays clean.
+#![allow(dead_code, clippy::too_many_arguments, clippy::needless_range_loop,
+          clippy::doc_overindented_list_items, clippy::doc_lazy_continuation)]
 use cyime_core::cache::{CandCache, CACHE_MAX};
 use cyime_core::{encode_cands, pipeline, query};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::env;
 use std::fs;
 use std::hint::black_box;
@@ -148,9 +153,7 @@ fn main() {
         let p: Vec<&str> = line.split('\t').collect();
         let sid: usize = p[0].parse().expect("bad sid");
         let st = states.entry(sid).or_insert_with(|| {
-            let mut s = pipeline::UserState::default();
-            s.common = common.clone();
-            s
+            pipeline::UserState { common: common.clone(), ..Default::default() }
         });
         let a = p.get(2).copied().unwrap_or("");
         let b = p.get(3).copied().unwrap_or("");
@@ -168,9 +171,7 @@ fn main() {
     }
     for sid in 0..5 {
         states.entry(sid).or_insert_with(|| {
-            let mut s = pipeline::UserState::default();
-            s.common = common.clone();
-            s
+            pipeline::UserState { common: common.clone(), ..Default::default() }
         });
     }
 

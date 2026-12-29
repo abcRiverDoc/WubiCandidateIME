@@ -20,6 +20,10 @@
 //! to the process-wide slot below. Zero Android dependency: host tests parse
 //! the real `assets/rime/pinyin_common.idx.bin`.
 
+// v6.6.922: lib-test-only lint noise (test helper shapes + one hex literal).
+#![allow(clippy::needless_range_loop, clippy::type_complexity,
+          clippy::unusual_byte_groupings)]
+
 use crate::slot::GlobalSlot;
 use std::cmp::Ordering;
 

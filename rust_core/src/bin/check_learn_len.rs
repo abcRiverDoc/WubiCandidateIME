@@ -6,10 +6,15 @@
 //! Uses code `aaaa`, whose candidate set contains 1-char (戌/戊/戍),
 //! 2-char (藏匿/匿藏) and 4-char (恭恭敬敬/...) words. Feeds a `learned`
 //! snapshot in REVERSE length order (1-char first) and asserts:
-//!   * OFF: learned keep the original order (shortest bubble first).
-//!   * ON : learned come out longest-first (4 > 2 > 1), stable within a length.
+//!     * OFF: learned keep the original order (shortest bubble first).
+//!     * ON : learned come out longest-first (4 > 2 > 1), stable within a length.
 //! Run it twice (off and on) to see the reorder.
 
+// v6.6.922: this file is a developer harness, not production code. Silence
+// lint noise (lib-only helpers, doc style, range loops) so the workspace
+// `clippy --tests` baseline stays clean.
+#![allow(dead_code, clippy::too_many_arguments, clippy::needless_range_loop,
+          clippy::doc_overindented_list_items, clippy::doc_lazy_continuation)]
 #[path = "../query.rs"]
 mod query;
 #[path = "../gb2312_l1.rs"]

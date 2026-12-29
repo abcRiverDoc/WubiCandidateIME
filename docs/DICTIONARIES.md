@@ -1,6 +1,8 @@
 # 词典清单与版权边界
 
-公开版 Release APK 的分发原则：**只分发公有领域（The Unlicense）的词典数据**；凡有版权、Copyleft 或要求署名的第三方词典一律不随包分发，无论其是否允许再分发。
+本地完整包 APK 已随包内置下列全部运行资产（标准 98 词库、8 本反查词典、拼音反查索引、繁简转换表与字根字体）。
+
+> 若你计划再次分发本包，请自行核对以下第三方词典与数据的授权：标准 98 词库为公有领域（The Unlicense）；`assets/dicts/` 下 8 本词典、`pinyin_common.*`、`eng.dict.txt`、`t2s_map.txt` 与 `98WB-0.otf` 均为有版权或需署名的第三方数据，再分发前请自行确认合规。
 
 ## 随包分发（公有领域）
 
@@ -12,17 +14,17 @@
 | `assets/split.db` | 由上述码表重建：单字全码 + GB2312 常用字集合（6,763 字）；拆字报告按全码字母展示 | 同上 |
 | `assets/wubi_sentence.bin` | 由上述码表重建的 WBS1 整句表：每字全码前两码 → 词条 | 同上 |
 
-## 不随包分发（有版权 / 需署名）
+## 随包内置（有版权 / 需署名，再分发前请自行确认）
 
-| 原资产 | 原来源与许可 | 处理方式 |
+| 资产 | 原来源与许可 | 说明 |
 |---|---|---|
-| `assets/dicts/` 下 8 本 `.db`（牛津英汉/汉英、21世纪大英汉、21世纪英汉汉英双向、高级汉语、简单英汉、极点汉语、国标汉语） | 商业/第三方词典，有版权 | 全部剔除；保留 `.db` 导入功能，用户可自行导入合法取得的词典 |
-| `assets/rime/pinyin_common.dict.txt` 与 `pinyin_common.idx.bin` | 含搜狗词频词库、朙月拼音官方码表（LGPL-3.0）、维基百科词条（by tumuyan） | 剔除；拼音反查引擎保留但不预装词库 |
-| `assets/rime/eng.dict.txt` | 第三方英文词表（10,814 词） | 剔除；英文输入用 `Shift` 中英切换 |
-| `assets/rime/t2s_map.txt` | OpenCC 繁简转换表（Apache-2.0，需署名） | 从 APK 资产与 `libcyime_core.so` 内嵌数据中一并移除；繁转简不再自动执行 |
-| `assets/fonts/98WB-0.otf` | 98WB 私用区字根字形字体 | 剔除；拆字结果改为全码字母展示，不依赖该字体 |
-| 原 `split.db` | 由私有方案 `wb_spelling.dict.yaml`（五笔小筑）离线构建 | 由公有领域标准98码表重新生成 |
-| 原 `wubi_sentence.bin` | 由 `third_party/wubi98s`（含五笔大猫 `wubi98_ci`）构建 | 由公有领域标准98码表重新生成 |
+| `assets/dicts/` 下 8 本 `.db`（牛津英汉/汉英、21世纪大英汉、21世纪英汉汉英双向、高级汉语、简单英汉、极点汉语、国标汉语） | 商业/第三方词典，有版权 | 本地完整包内置；保留 `.db` 导入功能 |
+| `assets/rime/pinyin_common.idx.bin`（由 `pinyin_common.dict.txt` 构建） | 含搜狗词频词库、朙月拼音官方码表（LGPL-3.0）、维基百科词条（by tumuyan） | 本地完整包内置拼音反查索引；构建源 `pinyin_common.dict.txt` 仅作构建输入，不随包 |
+| `assets/rime/eng.dict.txt` | 第三方英文词表（10,814 词） | 本地完整包内置英文词表 |
+| `assets/rime/t2s_map.txt` | OpenCC 繁简转换表（Apache-2.0，需署名） | 编译进 `libcyime_core.so`（include_str!），APK 内不再重复打包该文本 |
+| `assets/fonts/98WB-0.otf` | 98WB 私用区字根字形字体 | 本地完整包内置，用于显示字根图元 |
+| `assets/split.db` | 由标准98码表重建 | 单字全码 + GB2312 常用字集合（6,763 字） |
+| `assets/wubi_sentence.bin` | 由标准98码表重建 | WBS1 整句表 |
 
 ## 保留的非词典运行资产
 

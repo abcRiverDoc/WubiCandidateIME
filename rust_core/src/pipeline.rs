@@ -234,6 +234,7 @@ fn stable_tier_sort<'a>(out: &mut VecDeque<Cand<'a>>, st: &UserState) {
 /// queries move to native. Returns `None` for anything the native index
 /// cannot claim (non-lowercase codes, >8 letters), so custom schemas and
 /// unusual input always fall back to SQLite unchanged.
+#[allow(dead_code)] // used by the lib/JNI path; bin harnesses include this file directly
 pub fn base_rows<'a>(
     idx: &'a Index,
     code: &'a str,

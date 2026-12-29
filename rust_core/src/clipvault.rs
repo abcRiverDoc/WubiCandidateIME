@@ -198,7 +198,7 @@ mod tests {
 
         // 500 ASCII chars -> capped to 400 UTF-16 units.
         let long = "x".repeat(500);
-        let (r, _) = decode(&encode(&[long.clone()], &[])).unwrap();
+        let (r, _) = decode(&encode(std::slice::from_ref(&long), &[])).unwrap();
         assert_eq!(r[0].len(), 400);
         assert_eq!(r[0], "x".repeat(400));
 

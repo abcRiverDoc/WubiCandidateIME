@@ -23,7 +23,9 @@ const HEADER: usize = 32;
 // switching input methods. OnceLock could only ever be set once, so the new
 // image needed a restart; an RwLock<Option<Arc<..>>> lets `reload(path)`
 // atomically swap the Arc while every reader keeps its own cheap snapshot.
+#[allow(dead_code)] // only the lib + Android JNI use these; bin harnesses include this file directly
 static INDEX: RwLock<Option<Arc<Index>>> = RwLock::new(None);
+#[allow(dead_code)] // only the lib + Android JNI use these; bin harnesses include this file directly
 static PREFIX: RwLock<Option<Arc<PrefixTable>>> = RwLock::new(None);
 
 // ---------------------------------------------------------------------------
@@ -159,6 +161,7 @@ impl Index {
     }
 
     /// Load once from the app-private file. Idempotent: a second open is a no-op.
+    #[allow(dead_code)]
     pub fn open(path: &str) -> bool {
         if read_index().is_some() {
             return true;
@@ -171,6 +174,7 @@ impl Index {
 
     /// v6.6.683: load the image from `path` (mmap on Android, owned Vec
     /// otherwise) without touching the global slot. `None` = bad file.
+    #[allow(dead_code)]
     fn load(path: &str) -> Option<Index> {
         #[cfg(target_os = "android")]
         {
@@ -195,6 +199,7 @@ impl Index {
     /// v6.6.683: hot reload. Atomically replaces the live index with the
     /// image currently on disk. On any read/validate failure the previous
     /// good index stays installed and `false` is returned.
+    #[allow(dead_code)]
     pub fn reload(path: &str) -> bool {
         match Self::load(path) {
             Some(idx) => install_index(idx),
@@ -335,6 +340,7 @@ impl Index {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[allow(dead_code)]
 pub struct Row<'a> {
     pub text: &'a str,
     pub code: &'a str,
@@ -342,6 +348,7 @@ pub struct Row<'a> {
 
 /// Sort keys read straight from the raw record, before any text is borrowed.
 #[derive(Clone, Copy)]
+#[allow(dead_code)]
 struct Slot {
     len: usize,
     weight: u32,
@@ -351,6 +358,7 @@ struct Slot {
 
 /// SQL order: `LENGTH(code) ASC, weight DESC, ord ASC`.
 #[inline]
+#[allow(dead_code)]
 fn cmp_slot(a: &Slot, b: &Slot) -> std::cmp::Ordering {
     a.len.cmp(&b.len)
         .then(b.weight.cmp(&a.weight))
@@ -360,11 +368,13 @@ fn cmp_slot(a: &Slot, b: &Slot) -> std::cmp::Ordering {
 /// Shared, immutable view for the JNI bridge. v6.6.683: returns an owned
 /// `Arc<Index>` snapshot taken under a read lock, so a concurrent `reload`
 /// can swap the slot without disturbing in-flight candidates.
+#[allow(dead_code)]
 pub fn get() -> Option<Arc<Index>> {
     INDEX.read().ok().and_then(|g| g.clone())
 }
 
 /// v6.6.683: read-only slot probe used by `open` (idempotence check).
+#[allow(dead_code)]
 fn read_index() -> Option<Arc<Index>> {
     INDEX.read().ok().and_then(|g| g.clone())
 }
@@ -372,6 +382,7 @@ fn read_index() -> Option<Arc<Index>> {
 /// v6.6.683: install a freshly loaded image. Returns true only when the
 /// slot now holds it. The previous mapping is dropped by the caller's old
 /// `Arc` going out of scope, never by `munmap` while a reader is using it.
+#[allow(dead_code)]
 fn install_index(idx: Index) -> bool {
     match INDEX.write() {
         Ok(mut g) => {
@@ -389,16 +400,21 @@ fn install_index(idx: Index) -> bool {
 // `PREFIX` is empty, which is why both paths are A/B verified.
 // ---------------------------------------------------------------------------
 
+#[allow(dead_code)]
 const PFX_MAGIC: &[u8; 8] = b"CYIMEPFX";
+#[allow(dead_code)]
 const PFX_HEADER: usize = 32;
+#[allow(dead_code)]
 const PFX_UNUSED: u32 = 0xFFFF_FFFF;
 
+#[allow(dead_code)]
 pub struct PrefixTable {
     data: ByteSource,
     count: usize,
     ent_size: usize,
 }
 
+#[allow(dead_code)]
 impl PrefixTable {
     pub fn from_bytes(data: Vec<u8>) -> Option<PrefixTable> {
         let (count, ent_size) = Self::validate(data.as_slice())?;
@@ -446,6 +462,7 @@ impl PrefixTable {
 
     /// v6.6.683: hot reload of the optional prefix table. A failed load
     /// leaves the previous table installed (never an empty/stale mix).
+    #[allow(dead_code)]
     pub fn reload(path: &str) -> bool {
         match Self::load(path) {
             Some(t) => install_prefix(t),
@@ -493,12 +510,14 @@ impl PrefixTable {
     pub fn count(&self) -> usize { self.count }
 }
 
+#[allow(dead_code)]
 pub fn get_prefix() -> Option<Arc<PrefixTable>> {
     PREFIX.read().ok().and_then(|g| g.clone())
 }
 
 /// v6.6.683: install a freshly loaded prefix table (same atomic-swap rule as
 /// `install_index`).
+#[allow(dead_code)]
 fn install_prefix(t: PrefixTable) -> bool {
     match PREFIX.write() {
         Ok(mut g) => {

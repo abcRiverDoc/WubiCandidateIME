@@ -600,7 +600,7 @@ mod tests {
         assert!((v - 19.0).abs() < 1e-3, "v={}", v);
         // folded letter page: 4x rowBase then width/row caps, floor 19, cap 72
         let v = glyph_text_size(300, 4, 100, true, true, 360, 10);
-        assert!(v <= 72.0 && v >= 19.0, "v={}", v);
+        assert!((19.0..=72.0).contains(&v), "v={}", v);
         // folded symbol page: cap 56
         let v = glyph_text_size(600, 2, 160, true, false, 360, 10);
         assert!(v <= 56.0, "v={}", v);

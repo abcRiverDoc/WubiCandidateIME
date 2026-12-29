@@ -10,6 +10,11 @@ except Exception:
     pass
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# v6.6.922 minimal packaging: armeabi-v7a and x86/x86_64 are dropped from the
+# APK (arm64-v8a is the only shipped ABI). The build tree keeps all four ABIs
+# so the export contract and host verifiers keep working, but they are no
+# longer packaged.
+PACKAGED_ABIS_SKIP = {"armeabi-v7a", "x86", "x86_64"}
 
 
 def sha256_file(path):
@@ -1121,6 +1126,14 @@ def build(root, out_apk, ai_mode="auto", heavy_mode="update"):
                     continue
                 for fn in sorted(os.listdir(adir)):
                     if not fn.endswith(".so"):
+                        continue
+                    # v6.6.922: 32-bit ABIs and the i8mm llama variant stay in
+                    # jniLibs (and the 4-ABI export contract) but are not
+                    # packaged. Packaging keeps lib/ small; device-side
+                    # NativeLoader falls back cleanly for unsupported ABIs.
+                    if abi in PACKAGED_ABIS_SKIP:
+                        continue
+                    if abi == "arm64-v8a" and fn == "libllama_jni_i8mm.so":
                         continue
                     full = os.path.join(adir, fn)
                     zi = zipfile.ZipInfo("lib/%s/%s" % (abi, fn))

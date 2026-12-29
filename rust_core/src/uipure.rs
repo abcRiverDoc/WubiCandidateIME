@@ -15,6 +15,10 @@
 //!                          "gg" -> "gh", "ggz" -> "gh", "zz" -> "zz{");
 //!   * `result_code_hash`  — `DictEngine.resultCodeHash` (FNV-1a over UTF-16).
 
+// v6.6.922: lib-test-only lint noise (test helper shapes + one hex literal).
+#![allow(clippy::needless_range_loop, clippy::type_complexity,
+          clippy::unusual_byte_groupings)]
+
 /// `FlexCandidateView.visualWidth`: per-character visual width.
 pub fn visual_width(s: &str) -> f32 {
     let mut w: f32 = 0.0;

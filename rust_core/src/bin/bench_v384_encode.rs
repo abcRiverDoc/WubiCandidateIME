@@ -10,6 +10,11 @@
 //! usage: cargo run --release --bin bench_v384_encode -- [rounds]
 //! Output is host-side wall time; Find N6 real-device timing is NOT measured.
 
+// v6.6.922: this file is a developer harness, not production code. Silence
+// lint noise (lib-only helpers, doc style, range loops) so the workspace
+// `clippy --tests` baseline stays clean.
+#![allow(dead_code, clippy::too_many_arguments, clippy::needless_range_loop,
+          clippy::doc_overindented_list_items, clippy::doc_lazy_continuation)]
 use cyime_core::pipeline::Cand;
 use cyime_core::{encode_cands, encode_candidates};
 use std::collections::HashMap;

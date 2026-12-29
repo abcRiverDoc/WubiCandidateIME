@@ -8,6 +8,11 @@
 //! usage: bench_hash_probe <fixtures_dir> [rounds]
 //! Host x86_64 wall time ONLY. No Find N6 / ARM timing is implied.
 
+// v6.6.922: this file is a developer harness, not production code. Silence
+// lint noise (lib-only helpers, doc style, range loops) so the workspace
+// `clippy --tests` baseline stays clean.
+#![allow(dead_code, clippy::too_many_arguments, clippy::needless_range_loop,
+          clippy::doc_overindented_list_items, clippy::doc_lazy_continuation)]
 use cyime_core::fnv::FnvSet;
 use std::collections::HashSet;
 use std::env;

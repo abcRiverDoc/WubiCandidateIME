@@ -843,7 +843,7 @@ mod tests {
         assert_eq!(context_tail("，你好 世界"), "世界");
         assert_eq!(context_tail("line1\nline2"), "line2");
         assert_eq!(context_tail(""), "");
-        let long: String = std::iter::repeat('字').take(40).collect();
+        let long: String = std::iter::repeat_n('字', 40).collect();
         assert_eq!(context_tail(&long).chars().count(), CONTEXT_MAX_CHARS);
         assert!(!has_symbol_boundary("你好"));
         assert!(!has_symbol_boundary("abc123"));
@@ -1034,9 +1034,9 @@ mod tests {
         );
         eq(sanitize_voice_correction("   ", "今天天汽不错"), None, "empty rejected");
         eq(sanitize_voice_correction("……，。", "今天天汽不错"), None, "punct only rejected");
-        let long: String = std::iter::repeat('字').take(220).collect();
+        let long: String = std::iter::repeat_n('字', 220).collect();
         eq(sanitize_voice_correction(&long, "你好"), None, ">200 chars rejected");
-        let bloated: String = std::iter::repeat('好').take(80).collect();
+        let bloated: String = std::iter::repeat_n('好', 80).collect();
         eq(sanitize_voice_correction(&bloated, "你好"), None, "bloated rejected");
         eq(
             sanitize_voice_correction("明天上午明天上午放假吧", "明天上午放假吧"),

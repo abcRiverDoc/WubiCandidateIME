@@ -7,18 +7,14 @@ import java.io.InputStream;
 /**
  * v4.0.999: fixed-name JNI bridge to the bundled llama.cpp wrapper.
  *
- * Two native libraries ship in the APK:
- *   libllama_jni_i8mm.so  - armv8.6-a+fp16+dotprod+i8mm, preferred on CPUs
- *                           whose /proc/cpuinfo lists "i8mm" (Snapdragon 8
- *                           Elite Gen 5 etc.);
- *   libllama_jni.so       - armv8.2-a+dotprod fallback for every other arm64
- *                           CPU with asimddp.
- * Exactly one library is loaded; both export the same JNI symbols.
+ * The APK carries a single libllama_jni.so built for armv8.2-a+dotprod, which
+ * every arm64 device runs. Loading is refused on CPUs without the asimddp
+ * capability so unsupported devices degrade visibly instead of dying with
+ * SIGILL.
  */
 final class AiNative {
     private static boolean tried = false;
     private static boolean loaded = false;
-    private static boolean i8mm = false;
 
     private AiNative() {}
 
@@ -26,25 +22,10 @@ final class AiNative {
         if (!tried) {
             tried = true;
             try {
-                // Both libraries need at least armv8.2 dotprod. Refuse to load
-                // on CPUs without asimddp so unsupported arm64 devices degrade
-                // visibly instead of dying with SIGILL.
                 String info = cpuInfo();
                 if (info == null || !info.contains("asimddp")) {
                     loaded = false;
                     return false;
-                }
-                if (info.contains("i8mm")) {
-                    try {
-                        NativeLoader.load("llama_jni_i8mm");
-                        loaded = true;
-                        i8mm = true;
-                        return true;
-                    } catch (Throwable t) {
-                        // i8mm library missing/unusable: fall through to the
-                        // dotprod-only library below.
-                        i8mm = false;
-                    }
                 }
                 NativeLoader.load("llama_jni");
                 loaded = true;
@@ -53,11 +34,6 @@ final class AiNative {
             }
         }
         return loaded;
-    }
-
-    /** True when the i8mm-optimised library is the one loaded. */
-    static synchronized boolean usingI8mm() {
-        return loaded && i8mm;
     }
 
     private static String cpuInfo() {
@@ -74,11 +50,6 @@ final class AiNative {
         } catch (Throwable t) {
             return null;
         }
-    }
-
-    static boolean hasArmI8mm() {
-        String info = cpuInfo();
-        return info != null && info.contains("i8mm");
     }
 
     static native long nativeLoad(String modelPath);

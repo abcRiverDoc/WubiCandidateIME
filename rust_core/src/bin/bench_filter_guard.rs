@@ -11,6 +11,11 @@
 //!
 //! usage: bench_filter_guard [rounds]
 
+// v6.6.922: this file is a developer harness, not production code. Silence
+// lint noise (lib-only helpers, doc style, range loops) so the workspace
+// `clippy --tests` baseline stays clean.
+#![allow(dead_code, clippy::too_many_arguments, clippy::needless_range_loop,
+          clippy::doc_overindented_list_items, clippy::doc_lazy_continuation)]
 use cyime_core::fnv::FnvSet;
 use std::hint::black_box;
 use std::time::Instant;

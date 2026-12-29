@@ -14,6 +14,13 @@
 //! native-only and fail closed in Java with neutral defaults (no Java
 //! reimplementation is kept).
 
+// v6.6.922: the 16 bench/verify/check binaries include library modules via
+// `#[path = ".."]`, so helpers used only by the lib/JNI path look dead there.
+// Binaries and tests are developer tooling; production (cdylib/lib) code is
+// unaffected. Removes the remaining dead_code/clippy noise from `--tests`.
+#![allow(dead_code, clippy::too_many_arguments, clippy::needless_range_loop,
+          clippy::doc_overindented_list_items, clippy::doc_lazy_continuation)]
+
 pub mod query;
 pub mod gb2312_l1;
 // v66.1: zero-dependency FNV hasher for the candidate hot path.

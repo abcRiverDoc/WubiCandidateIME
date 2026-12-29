@@ -23,6 +23,11 @@
 //!
 //! usage: bench_keyreplay <index> <fixtures> <prefix> <rounds> [--json]
 
+// v6.6.922: this file is a developer harness, not production code. Silence
+// lint noise (lib-only helpers, doc style, range loops) so the workspace
+// `clippy --tests` baseline stays clean.
+#![allow(dead_code, clippy::too_many_arguments, clippy::needless_range_loop,
+          clippy::doc_overindented_list_items, clippy::doc_lazy_continuation)]
 use cyime_core::{encode_cands, pipeline, query};
 use std::collections::HashMap;
 use std::env;
@@ -139,7 +144,7 @@ fn peak_rss_kb() -> u64 {
         if ok != 0 {
             return (c.peak_working_set_size / 1024) as u64;
         }
-        return 0;
+        0
     }
     #[cfg(target_os = "linux")]
     {
@@ -191,9 +196,7 @@ fn main() {
         let p: Vec<&str> = line.split('\t').collect();
         let sid: usize = p[0].parse().expect("bad sid");
         let st = states.entry(sid).or_insert_with(|| {
-            let mut s = UserState::default();
-            s.common = common.clone();
-            s
+            UserState { common: common.clone(), ..Default::default() }
         });
         let a = p.get(2).copied().unwrap_or("");
         let b = p.get(3).copied().unwrap_or("");
@@ -214,7 +217,7 @@ fn main() {
     let base_state: &UserState = match base_state_ref {
         Some(s) => s,
         None => {
-            owned_base = { let mut s = UserState::default(); s.common = common.clone(); s };
+            owned_base = UserState { common: common.clone(), ..Default::default() };
             &owned_base
         }
     };

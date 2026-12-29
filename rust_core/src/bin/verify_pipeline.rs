@@ -15,6 +15,11 @@
 //! build_apk.py itself never passes --regen; only gate #41 decides, and only
 //! on a dictionary fingerprint change.
 
+// v6.6.922: this file is a developer harness, not production code. Silence
+// lint noise (lib-only helpers, doc style, range loops) so the workspace
+// `clippy --tests` baseline stays clean.
+#![allow(dead_code, clippy::too_many_arguments, clippy::needless_range_loop,
+          clippy::doc_overindented_list_items, clippy::doc_lazy_continuation)]
 #[path = "../pipeline.rs"]
 mod pipeline;
 #[path = "../fnv.rs"]
@@ -93,9 +98,7 @@ fn main() {
         let p: Vec<&str> = line.split('\t').collect();
         let sid: usize = p[0].parse().expect("bad state id");
         let st = states.entry(sid).or_insert_with(|| {
-            let mut s = UserState::default();
-            s.common = common.clone();
-            s
+            UserState { common: common.clone(), ..Default::default() }
         });
         let (a, b) = (p.get(2).copied().unwrap_or(""), p.get(3).copied().unwrap_or(""));
         match p[1] {
@@ -116,9 +119,7 @@ fn main() {
     // Every state must exist, even when it has no rows at all.
     for sid in 0..5 {
         states.entry(sid).or_insert_with(|| {
-            let mut s = UserState::default();
-            s.common = common.clone();
-            s
+            UserState { common: common.clone(), ..Default::default() }
         });
     }
 
