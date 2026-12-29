@@ -76,11 +76,6 @@ final class AiNative {
         }
     }
 
-    private static boolean hasArmDotProd() {
-        String info = cpuInfo();
-        return info != null && info.contains("asimddp");
-    }
-
     static boolean hasArmI8mm() {
         String info = cpuInfo();
         return info != null && info.contains("i8mm");

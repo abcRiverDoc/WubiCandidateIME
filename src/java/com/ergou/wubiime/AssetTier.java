@@ -2,7 +2,6 @@ package com.ergou.wubiime;
 
 import android.content.Context;
 import android.content.pm.PackageInfo;
-import android.preference.PreferenceManager;
 
 import org.json.JSONArray;
 import org.json.JSONObject;

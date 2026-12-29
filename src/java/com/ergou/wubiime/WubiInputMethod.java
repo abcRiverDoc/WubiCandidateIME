@@ -21,7 +21,6 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.inputmethodservice.InputMethodService;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -7439,62 +7438,6 @@ public class WubiInputMethod extends InputMethodService
         return max;
     }
 
-    /** v4.0.110/111/112: width budget, retuned in v4.0.113 after real-device
-     *  screenshots showed the 0.46em estimate let w/m/符号溢出键帽. Round caps
-     *  now reserve 2dp total and use a conservative 0.62em advance, so the
-     *  glyph stays inside its own key slot on the cover screen. */
-    private float foldedGlyphWidthCapSp(int wDp) {
-        if (wDp <= 0) return 42f;
-        int cols = maxKeyColumns();
-        float keyW = Math.max(18f, (wDp - cols * 2f) / cols);
-        float cap = (keyW - 2f) / 0.62f;
-        if (cap < 19f) cap = 19f;
-        if (cap > 56f) cap = 56f;
-        return cap;
-    }
-
-    /** v4.0.110/112: two-character labels need a stricter cap than single
-     *  glyphs. v4.0.112 widens the side budget so 「删除」 never clips on a
-     *  narrow cover key. */
-    private float foldedTwoCharCapSp(int wDp) {
-        if (wDp <= 0) return 18f;
-        int cols = maxKeyColumns();
-        float keyW = Math.max(18f, (wDp - cols * 2f) / cols);
-        float cap = (keyW - 6f) / 2f;
-        if (cap < 11f) cap = 11f;
-        if (cap > 18f) cap = 18f;
-        return cap;
-    }
-
-    /** v4.0.115/116: folded-cover Latin letters get a dedicated, less
-     *  conservative budget. Their ink is tall but narrow; the old 0.62em
-     *  CJK-ish estimate kept a/b/c visibly small even after the 2x target.
-     *  One dp total side budget plus a 0.56em advance gives roughly another
-     *  1x of height on cover widths while stopping at the key boundary.
-     *  Unfolded screens no longer use this helper (v4.0.116). */
-    private float letterGlyphWidthCapSp(int wDp) {
-        if (wDp <= 0) return 56f;
-        int cols = maxKeyColumns();
-        float keyW = Math.max(18f, (wDp - cols * 2f) / cols);
-        float cap = (keyW - 1f) / 0.56f;
-        if (cap < 19f) cap = 19f;
-        if (cap > 72f) cap = 72f;
-        return cap;
-    }
-
-    /** v4.0.113/114: symbol/number pages use full-width glyphs. Their advance
-     *  is ~1em, not the Latin estimate used for letter keys. v4.0.114 tightens
-     *  the final 4dp / 1.0em / 44sp budget after the user reported a few
-     *  punctuation glyphs still clipped at the very edge of the keycap. */
-    private float foldedSymbolCapSp(int wDp) {
-        if (wDp <= 0) return 34f;
-        int cols = maxKeyColumns();
-        float keyW = Math.max(18f, (wDp - cols * 2f) / cols);
-        float cap = (keyW - 5f) / 1.0f;
-        if (cap < 19f) cap = 19f;
-        if (cap > 44f) cap = 44f;
-        return cap;
-    }
 
     /** User-adjustable keyboard letter scale (percent, 70..160). */
     private int glyphScalePct() {

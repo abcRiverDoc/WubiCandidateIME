@@ -12,10 +12,7 @@ import java.io.OutputStream;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Builds the native mmap index + prefix table from the CURRENT on-device code
@@ -32,14 +29,10 @@ import java.util.Map;
 final class NativeIndexRebuilder {
 
     private static final byte[] MAGIC = {'C', 'Y', 'I', 'M', 'E', 'I', 'D', 'X'};
-    private static final byte[] PFX_MAGIC = {'C', 'Y', 'I', 'M', 'E', 'P', 'F', 'X'};
     private static final int VERSION = 1;
     private static final int RECORD_SIZE = 24;
     private static final int HEADER_SIZE = 32;
     private static final int LIMIT = 120;
-    private static final int PFX_ENTRY_SIZE = 108;
-    private static final int PFX_MAX_ROWS = 24;
-    private static final long PFX_UNUSED = 0xFFFFFFFFL;
     private static final Charset UTF8 = Charset.forName("UTF-8");
 
     private NativeIndexRebuilder() {}

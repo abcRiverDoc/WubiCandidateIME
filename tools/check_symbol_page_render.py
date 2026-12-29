@@ -120,9 +120,13 @@ def main():
        "bottom comma / period keys still use the v4.0.40 system path")
     ok("Button sb = panelButton(s," in liquid,
        "liquid symbol panel still uses its own buttons")
-    ok("private float foldedSymbolCapSp(int wDp)" in wi
-       and "float cap = (keyW - 5f) / 1.0f;" in wi,
-       "symbol glyph fit helper still present")
+    # v6.6.921: the Java cap helpers were removed (dead duplicates); the one
+    # implementation lives in rust_core/src/uiutil.rs::folded_symbol_cap_sp.
+    uu = read(os.path.join(ROOT, "rust_core", "src", "uiutil.rs"))
+    ok("pub fn folded_symbol_cap_sp(w_dp: i32, cols: i32) -> f32" in uu
+       and "let cap = key_w - 5.0;" in uu
+       and "cap.clamp(19.0, 44.0)" in uu,
+       "symbol glyph fit helper lives in Rust (folded_symbol_cap_sp)")
 
     print("== decision-table simulation ==")
     ok(gradient_for(2, "，", False, True) is False,
